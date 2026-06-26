@@ -86,6 +86,36 @@ create table rooms (
   updated_at timestamptz not null default now()
 );
 
+create table project_documents (
+  id uuid primary key default gen_random_uuid(),
+  company_id uuid not null references companies(id) on delete cascade,
+  project_id uuid not null references projects(id) on delete cascade,
+  uploaded_by uuid references auth.users(id) on delete set null,
+  document_name text not null,
+  document_type text not null check (
+    document_type in (
+      'Floor Plan',
+      'Site Photo',
+      'Quotation',
+      'Invoice',
+      'Approval',
+      'Contract',
+      'Electrical Drawing',
+      'Plumbing Drawing',
+      '3D Design',
+      'Material Sample',
+      'Other'
+    )
+  ),
+  storage_path text not null,
+  file_size bigint not null check (file_size >= 0),
+  mime_type text not null,
+  notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (company_id, project_id, storage_path)
+);
+
 create table measurement_rows (
   id uuid primary key default gen_random_uuid(),
   company_id uuid not null references companies(id) on delete cascade,
@@ -230,6 +260,8 @@ create index clients_company_id_idx on clients(company_id);
 create index projects_company_id_idx on projects(company_id);
 create index projects_client_id_idx on projects(client_id);
 create index rooms_project_id_idx on rooms(project_id);
+create index project_documents_project_id_idx on project_documents(project_id);
+create index project_documents_company_id_idx on project_documents(company_id);
 create index measurement_rows_project_id_idx on measurement_rows(project_id);
 create index measurement_rows_room_id_idx on measurement_rows(room_id);
 create index measurement_deductions_row_id_idx on measurement_deductions(measurement_row_id);
@@ -278,6 +310,7 @@ alter table company_members enable row level security;
 alter table clients enable row level security;
 alter table projects enable row level security;
 alter table rooms enable row level security;
+alter table project_documents enable row level security;
 alter table measurement_rows enable row level security;
 alter table measurement_deductions enable row level security;
 alter table measurement_history enable row level security;
@@ -338,6 +371,15 @@ using (is_company_member(company_id));
 
 create policy "rooms writable by company workers"
 on rooms for all
+using (has_company_role(company_id, array['owner', 'admin', 'estimator']::company_role[]))
+with check (has_company_role(company_id, array['owner', 'admin', 'estimator']::company_role[]));
+
+create policy "project documents visible to company members"
+on project_documents for select
+using (is_company_member(company_id));
+
+create policy "project documents writable by company workers"
+on project_documents for all
 using (has_company_role(company_id, array['owner', 'admin', 'estimator']::company_role[]))
 with check (has_company_role(company_id, array['owner', 'admin', 'estimator']::company_role[]));
 
@@ -412,3 +454,39 @@ create policy "variation lines writable by company workers"
 on variation_lines for all
 using (has_company_role(company_id, array['owner', 'admin', 'estimator']::company_role[]))
 with check (has_company_role(company_id, array['owner', 'admin', 'estimator']::company_role[]));
+
+insert into storage.buckets (id, name, public)
+values ('project-documents', 'project-documents', false)
+on conflict (id) do nothing;
+
+create policy "project document files visible to company members"
+on storage.objects for select
+using (
+  bucket_id = 'project-documents'
+  and is_company_member(((storage.foldername(name))[1])::uuid)
+);
+
+create policy "project document files writable by company workers"
+on storage.objects for insert
+with check (
+  bucket_id = 'project-documents'
+  and has_company_role(((storage.foldername(name))[1])::uuid, array['owner', 'admin', 'estimator']::company_role[])
+);
+
+create policy "project document files editable by company workers"
+on storage.objects for update
+using (
+  bucket_id = 'project-documents'
+  and has_company_role(((storage.foldername(name))[1])::uuid, array['owner', 'admin', 'estimator']::company_role[])
+)
+with check (
+  bucket_id = 'project-documents'
+  and has_company_role(((storage.foldername(name))[1])::uuid, array['owner', 'admin', 'estimator']::company_role[])
+);
+
+create policy "project document files deletable by company workers"
+on storage.objects for delete
+using (
+  bucket_id = 'project-documents'
+  and has_company_role(((storage.foldername(name))[1])::uuid, array['owner', 'admin', 'estimator']::company_role[])
+);

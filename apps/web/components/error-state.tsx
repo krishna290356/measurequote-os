@@ -34,10 +34,12 @@ export function ErrorState({
   onRetry,
 }: ErrorStateProps) {
   return (
-    <Card className="border-red-100 bg-red-50/60">
+    <Card className="border-red-100 bg-red-50/70 shadow-red-950/[0.02]">
       <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex gap-3">
-          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-red-100 bg-white">
+            <AlertTriangle className="h-5 w-5 text-red-600" />
+          </div>
           <div>
             <h3 className="text-sm font-semibold text-red-950">{title}</h3>
             <p className="mt-1 text-sm text-red-700">{message}</p>

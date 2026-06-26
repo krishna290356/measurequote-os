@@ -2,21 +2,19 @@ import type { BoqItem } from "@/lib/boq-api";
 import type { MeasurementDeduction, MeasurementRow } from "@/lib/measurement-api";
 import type { Client, Project, Room } from "@/lib/master-data-api";
 import type { Quotation, QuotationWithLines } from "@/lib/quotation-api";
+import type { ProjectDocument } from "@/lib/project-documents";
 import type { DataTableColumn } from "@/components/data-table";
 
-export type WorkspaceTab = "overview" | "rooms" | "measurements" | "boq" | "quotations" | "timeline";
-
-export type ActivityItem = {
-  id: string;
-  label: string;
-  description: string;
-  at: string;
-  tone: "slate" | "blue" | "emerald" | "amber";
-};
+export type WorkspaceTab = "overview" | "rooms" | "measurements" | "boq" | "quotations" | "documents";
 
 export type WorkflowStep = {
   label: string;
   active: boolean;
+};
+
+export type BulkMeasurementCreateResult = {
+  createdCount: number;
+  failedRows: string[];
 };
 
 export type WorkspaceTabConfig = {
@@ -31,10 +29,10 @@ export type ProjectWorkspaceState = {
   measurements: MeasurementRow[];
   boqItems: BoqItem[];
   quotations: Quotation[];
+  documents: ProjectDocument[];
   latestQuotation: Quotation | undefined;
   quotationDetail: QuotationWithLines | null;
   workflowSteps: WorkflowStep[];
-  activityFeed: ActivityItem[];
   boqAmount: number;
   quotationValue: number;
 };
@@ -51,6 +49,7 @@ export type WorkspaceModalsState = {
   measurementModalMode: "create" | "edit" | null;
   deductionModalMode: "create" | "edit" | null;
   isQuotationModalOpen: boolean;
+  isBulkMeasurementModalOpen: boolean;
   editingRoom: Room | null;
   editingDeduction: MeasurementDeduction | null;
   editingBoqItem: BoqItem | null;

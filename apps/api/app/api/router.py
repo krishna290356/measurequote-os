@@ -7,6 +7,7 @@ from app.api.routes import (
     company_members,
     health,
     measurements,
+    project_documents,
     projects,
     quotations,
     rooms,
@@ -22,6 +23,7 @@ api_router.include_router(company_members.router, prefix=settings.api_v1_prefix)
 api_router.include_router(clients.router, prefix=settings.api_v1_prefix)
 api_router.include_router(projects.router, prefix=settings.api_v1_prefix)
 api_router.include_router(rooms.router, prefix=settings.api_v1_prefix)
+api_router.include_router(project_documents.router, prefix=settings.api_v1_prefix)
 api_router.include_router(measurements.router, prefix=settings.api_v1_prefix)
 api_router.include_router(boq.router, prefix=settings.api_v1_prefix)
 api_router.include_router(quotations.router, prefix=settings.api_v1_prefix)

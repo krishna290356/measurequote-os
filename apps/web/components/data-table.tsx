@@ -21,7 +21,43 @@ type DataTableProps<T> = {
 
 export function DataTable<T>({ columns, data, getRowKey }: DataTableProps<T>) {
   return (
-    <Card>
+    <>
+      <div className="space-y-3 md:hidden">
+        {data.map((row) => (
+          <Card key={getRowKey(row)} className="overflow-hidden border-slate-200 bg-white shadow-sm">
+            <CardContent className="space-y-4 p-4">
+              {columns.map((column, index) => {
+                const value = column.cell
+                  ? column.cell(row)
+                  : column.accessor
+                    ? String(row[column.accessor] ?? "")
+                    : null;
+                const isActionsColumn = column.header.toLowerCase() === "actions";
+
+                return (
+                  <div
+                    key={column.header || `column-${index}`}
+                    className={cn(
+                      "min-w-0",
+                      index > 0 && "border-t border-slate-100 pt-3",
+                      isActionsColumn && "[&>div]:justify-start",
+                    )}
+                  >
+                    {column.header ? (
+                      <p className="mb-1 text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-slate-400">
+                        {column.header}
+                      </p>
+                    ) : null}
+                    <div className="min-w-0 break-words text-sm text-slate-700">{value}</div>
+                  </div>
+                );
+              })}
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <Card className="hidden overflow-hidden md:block">
       <CardContent className="p-0">
         <Table>
           <TableHeader>
@@ -51,5 +87,6 @@ export function DataTable<T>({ columns, data, getRowKey }: DataTableProps<T>) {
         </Table>
       </CardContent>
     </Card>
+    </>
   );
 }

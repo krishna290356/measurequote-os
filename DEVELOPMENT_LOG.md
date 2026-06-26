@@ -1,5 +1,187 @@
 # MeasureQuote OS - Development Log
 
+## 2026-06-26
+
+### Mobile Responsive SaaS Layout Refactor
+
+- Added a mobile-only application header with MQ logo, MeasureQuote OS title, Interior estimation suite subtitle, and hamburger navigation.
+- Added mobile-only stacked controls for full-width search, full-width company selector, New project action, signed-in user pill, and logout button.
+- Added fixed mobile bottom navigation for Dashboard, Clients, Projects, Site Gallery, and Settings with active rounded state.
+- Added mobile bottom padding to the main content area so the fixed bottom navigation does not cover page content.
+- Updated the shared page header so mobile pages render as spacious rounded hero cards with full-width action buttons while keeping desktop layout unchanged from `md` upward.
+- Updated the shared DataTable component to render mobile card lists below `md`, preserving desktop tables from `md` upward.
+- Improved mobile Project Workspace tabs with horizontally scrollable pill behavior and no forced desktop table layout on small screens.
+- Preserved desktop sidebar, desktop top navigation, desktop spacing, routing, auth, APIs, backend, database, calculations, and business logic.
+- Testing instructions: run `cd apps/web && npm run dev`, test widths 390px, 430px, iPhone 12/13/14, and Pixel 7; verify Dashboard, Clients, Projects, Site Gallery, Settings, and Project Workspace show mobile header, stacked controls, mobile cards, scrollable workspace tabs, and fixed bottom nav without horizontal scrolling.
+
+### Production Quotation PDF Redesign
+
+- Redesigned the backend-generated quotation PDF into a professional Indian interior contractor quotation layout.
+- Removed the old top-right quotation badge/card and replaced that header area with company information including address, phone, email, and GST number.
+- Kept existing company logo rendering and improved header spacing around logo/title/company details.
+- Added uppercase-only PDF presentation for headings, labels, client/project details, room names, line descriptions, terms, notes, signature, and footer text.
+- Added Indian currency formatting across line amounts, room totals, subtotal, discount, GST split, and grand total.
+- Grouped quotation line items by room using PDF-only joins through BOQ items, measurement rows, and rooms without changing API response models.
+- Added room-wise pricing sections with room name, total quantity, unit/rate status, room total, item table, alternating row colors, and highlighted room subtotal rows.
+- Added table split controls so room headings stay with their first table rows and room sections render cleanly across A4 pages.
+- Replaced single tax display with SGST and CGST lines that split the existing quotation tax amount into two halves while preserving the original grand total calculation.
+- Rebuilt the final summary as a premium subtotal/discount/SGST/CGST/grand-total box.
+- Reworked the footer to stay fixed at the bottom of every page with centered page number, readable company details, and non-overlapping thank-you text.
+- Verified with a generated multi-room sample PDF rendered to PNG: room grouping, room subtotals, SGST/CGST split, Indian number formatting, footer spacing, company details, and A4 print layout.
+- Kept backend quotation calculations, measurement logic, BOQ generation logic, database schema, APIs, and authentication unchanged.
+
+## 2026-06-25
+
+### Room-Wise BOQ Rate Application
+
+- Grouped Project Workspace BOQ items by room using source measurement rows and loaded room metadata.
+- Added room-level pricing panels showing room name, total quantity, unit status, and room subtotal.
+- Added `Room rate` inputs with `Apply rate to room` actions for each grouped room section.
+- Added an optional project-level rate input with `Apply rate to all rooms` for applying one rate across the full BOQ.
+- Persisted room/project rate application by updating affected BOQ items one by one through the existing BOQ update API.
+- Preserved individual BOQ item editing so users can manually override a single item after room-level rate application.
+- Added loading labels and success/error feedback for room-wise and project-wide rate application.
+- Kept backend APIs, database schema, measurement calculations, BOQ generation logic, quotations, and PDFs unchanged.
+- Testing instructions: generate BOQ from project measurements, open Project Workspace BOQ tab, enter a room rate, click `Apply rate to room`, verify all items in that room receive the rate and subtotals update, manually edit one item rate afterward, then test `Apply rate to all rooms` and verify quotation generation still uses updated BOQ amounts.
+
+### Bulk Measurement Draft Key Fix
+
+- Fixed duplicate React key warnings in `ProjectBulkMeasurementModal`.
+- Replaced draft row identity with a guaranteed unique frontend-only `clientId`.
+- Added `crypto.randomUUID()` draft id generation with a `Date.now()` plus `Math.random()` fallback.
+- Ensured duplicated draft rows generate a new `clientId` and never reuse the original row identity.
+- Kept backend measurement IDs, backend APIs, database schema, and measurement calculation logic unchanged.
+
+### Bulk Measurement Entry Workflow
+
+- Added a Project Workspace Measurements action named "+ Add Multiple Measurements".
+- Added a premium bulk measurement modal with current project display, room selector, quick presets, and editable draft rows.
+- Supported adding blank rows, removing rows, duplicating rows inside the modal, and creating all rows at once.
+- Added quick presets for Wall, Ceiling, Flooring, TV Wall, Door Deduction, Window Deduction, Wardrobe, and Panel.
+- Defaulted bulk rows to `input_unit: ft`, `output_unit: sqft`, `calculation_type: area_length_width`, `quantity: 1`, `nos: 1`, and `wastage_percent: 0`.
+- Wired submit to the existing measurement create API for each row, with per-row failure reporting and workspace refresh after successful creations.
+- Kept backend APIs, database schema, measurement calculations, BOQ, quotations, PDFs, and auth unchanged.
+- Testing instructions: open a project workspace, go to Measurements, select a room, click "+ Add Multiple Measurements", add preset and manual rows, duplicate/remove draft rows, create all rows, verify created rows appear with calculated final quantities, then generate BOQ to confirm the new rows are included.
+
+### Project Delete Action
+
+- Added a Project-only Delete action on the Projects page beside Open and Edit.
+- Kept Clients actions unchanged as Edit and Archive only.
+- Added the required confirmation dialog with the title "Delete project?", the irreversible action warning, Cancel, and destructive Delete Project actions.
+- Wired the frontend to the existing company-scoped project DELETE API and removed the deleted project from the current Projects list after success.
+- Added readable success and error feedback while staying on the Projects page.
+- Left backend logic, database schema, auth, measurements, BOQ, quotations, PDFs, documents, and client behavior unchanged.
+- Testing instructions: run the backend and frontend, open `/projects`, click Delete on one project, cancel once, retry and confirm Delete Project, verify the project disappears from the list, then confirm Clients still only shows Edit and Archive actions.
+
+## 2026-06-24
+
+### Project Workspace UI Cleanup
+
+- Removed Total Rooms, Measurement Rows, Latest Quotation, and PDF Status from the Project Workspace top summary cards.
+- Kept only larger BOQ Value and Quotation Value summary cards in the Project Workspace header area.
+- Removed the Timeline tab from Project Workspace navigation while keeping Overview, Rooms, Measurements, BOQ, Quotations, and Documents.
+- Replaced the previous Overview tab content with a minimal Project Focus card, Financial Snapshot, and Continue Work actions.
+- Continue Work buttons switch to existing workspace tabs for Rooms, Measurements, BOQ, Quotations, and Documents without creating new routes.
+- Removed dead Timeline and activity feed frontend components and imports that were only used by the removed sections.
+- Kept backend, database, APIs, auth, calculations, BOQ logic, quotation logic, PDF logic, and document upload logic unchanged.
+
+### Sprint 5.2 Navigation Simplification and Site Gallery
+
+- Simplified the sidebar navigation to Dashboard, Clients, Projects, Site Gallery, and Settings.
+- Removed Rooms, Measurements, BOQ, and Quotations from the sidebar only; direct routes remain available and unchanged.
+- Kept Project Workspace tabs unchanged: Overview, Rooms, Measurements, BOQ, Quotations, Documents, and Timeline.
+- Kept the Project Workspace Documents tab as the official project document repository for PDFs, drawings, contracts, images, approvals, and other files.
+- Added a new frontend-only `/site-gallery` page for a company-wide image gallery separate from Project Documents.
+- Added Site Gallery image categories for Before Work, During Work, After Completion, Progress Update, Material Delivery, Site Inspection, Portfolio, and Other.
+- Added Site Gallery upload support for JPG, JPEG, PNG, and WEBP only.
+- Added Site Gallery search, project filter, client filter, category filter, newest/oldest sorting, responsive gallery cards, lightbox preview, download, and delete confirmation.
+- Structured Site Gallery storage with image objects and JSON metadata sidecars in the `site-gallery` Supabase Storage bucket, avoiding backend API, database schema, and business-logic changes.
+- Prepared Site Gallery metadata for future AI features such as before/after comparison, progress analysis, portfolio generation, and marketing reel generation without implementing AI.
+- Testing instructions: run `cd apps/web && npm run dev`, open `/site-gallery`, confirm sidebar items, upload an image, filter/search gallery cards, preview in lightbox, download, delete, and verify project workspace Documents still works separately.
+
+### Dashboard Workspace Redesign
+
+- Redesigned only the frontend Dashboard page into a cleaner premium workspace layout.
+- Removed the Company, Rooms, Measurement Rows, and PDFs Pending KPI cards.
+- Kept only Clients, Projects, Estimated Cost, and Revenue Pipeline KPI cards in one equal-width responsive row.
+- Removed the Project Pipeline and Activity Feed dashboard sections.
+- Replaced the removed sections with business-focused Recent Projects, Recent Quotations, and Quick Actions widgets.
+- Recent Projects now renders clean cards with project name, client name, status, last updated date, and an Open Project button.
+- Recent Quotations now renders clean cards with quotation number, client, amount, status badge, created date, and an Open button.
+- Added Quick Actions buttons that navigate to existing Clients, Projects, BOQ, and Quotations pages without creating new endpoints.
+- Kept dashboard data loading, backend APIs, database schema, authentication, business logic, calculations, and workflows unchanged.
+
+## 2026-06-23
+
+### Phase 1 Design System and UI Consistency Refactor
+
+- Added standard MeasureQuote OS design tokens in `apps/web/app/globals.css` for navy/white surfaces, premium cards, table shells, focus rings, and consistent page/section spacing.
+- Upgraded shared UI primitives for buttons, cards, badges, inputs, tables, data tables, form fields, form modals, page headers, empty states, error states, and loading states.
+- Added reusable `LoadingSkeleton` and `SectionHeader` components for consistent module-level loading and section hierarchy.
+- Standardized sticky table headers, responsive table overflow, row hover states, card radii, shadows, typography, and dialog spacing across existing pages that use shared primitives.
+- Refined the main app shell, sidebar navigation, topbar, metric cards, dashboard wrapper, Project Workspace tabs, BOQ skeletons, quotation skeletons, and document/search controls to match the premium navy/white SaaS aesthetic.
+- Replaced remaining page-specific spinner-style loading blocks with skeleton-style loaders where they were part of the current frontend modules.
+- Kept backend APIs, database schema, authentication, measurement calculations, BOQ generation, quotation generation, PDF behavior, document logic, routing, and workflows unchanged.
+
+## 2026-06-21
+
+### Sprint 4.6 Professional Quotation Workspace
+
+- Rebuilt the Project Workspace Quotations tab from a plain table into a premium card-based quotation workspace.
+- Added quotation cards showing quotation number, version, status badge, total amount, created date, last updated date, and PDF status.
+- Added card actions for view, edit, duplicate, generate PDF, preview PDF, download PDF, and delete with confirmation.
+- Added version history for all project quotation versions, with the latest version highlighted as current.
+- Added read-only version switching because backend restore is not available.
+- Added quotation status workflow display for Draft, Sent, Viewed, Approved, Rejected, and Expired.
+- Kept backend-compatible status updates by mapping Approved to existing `accepted` status and showing Viewed as read-only.
+- Added edit modal support for status, discount, tax, client-visible notes, and internal notes using existing quotation header fields.
+- Kept existing quotation generation, duplication via existing generate endpoint, PDF generation, PDF preview/download, authentication, APIs, database schema, and quotation calculations unchanged.
+- Verified `tsc --noEmit` passes for `apps/web`.
+- Verified `next build` passes for `apps/web`.
+
+### Sprint 4.5 Project Document Center
+
+- Added `project_documents` to the Supabase migration with company/project scoping, uploaded user, document name/type, storage path, file size, MIME type, notes, and timestamps.
+- Added RLS policies for project document metadata using existing company membership helpers.
+- Added private Supabase Storage bucket setup for `project-documents` with company-folder object policies.
+- Added backend Pydantic schemas for project documents.
+- Added company-scoped FastAPI metadata endpoints for listing, creating, getting, updating, and deleting project documents.
+- Registered the project document router under `/api/v1/companies/{company_id}/projects/{project_id}/documents`.
+- Added frontend document API and private Supabase Storage helpers for upload, fetch, download, and delete.
+- Added Project Workspace `Documents` tab with drag-and-drop upload, document type selection, notes, upload progress, search, type filter, newest/oldest sort, loading skeleton, empty state, image preview modal, PDF browser preview, download, and delete confirmation.
+- Added document upload, delete, and download events to the Project Workspace timeline activity feed.
+- Updated `DATABASE_SCHEMA.md`, `API_SPEC.md`, `PRODUCT_REQUIREMENTS.md`, `DECISIONS.md`, and `README.md` for the Project Document Center.
+- Kept authentication, projects, rooms, measurements, BOQ, quotations, PDF generation, dashboard, and estimating calculations unchanged.
+
+### Sprint 4.4 Professional BOQ Workspace
+
+- Rebuilt the standalone `/boq` page into a professional estimating workspace using existing frontend API helpers only.
+- Kept existing BOQ generation logic and backend BOQ formulas unchanged.
+- Loaded rooms and measurement rows through existing endpoints to group generated BOQ items by source room.
+- Added collapsible room sections with live room subtotals.
+- Added premium item cards showing item name, category, quantity, unit, rate, and amount.
+- Added inline editing for quantity, rate, and notes/description while preserving backend recalculation on save.
+- Added live client-side recalculation for room subtotals, material cost, GST preview, and grand total before save.
+- Added sticky BOQ summary for total rooms, total items, material cost, GST, and grand total.
+- Added a loading skeleton, empty states, error state reuse, and responsive two-column workspace layout.
+- Kept Generate Quotation navigation working through the existing `/quotations` route.
+- Left backend APIs, database schema, BOQ generation logic, quotation logic, PDF generation, auth, dashboard, and project workspace flows unchanged.
+- Verified `tsc --noEmit` passes for `apps/web`.
+- Verified `next build` passes for `apps/web`.
+
+### Sprint 4.3 Measurement Productivity
+
+- Updated only the Project Workspace Measurements tab and shared workspace measurement helpers.
+- Added measurement search by item name, category, and room name using already-loaded project measurement data.
+- Added room, category, and calculation type filters without adding or changing backend endpoints.
+- Added per-row duplicate action that creates a copied measurement row through the existing measurement create API with `{original item_name} Copy`.
+- Added per-row `Copy values` action that copies item, room, dimensions, quantity, nos, wastage, and final quantity to the clipboard.
+- Added bulk row selection with visible-row select, clear selection, bulk duplicate, and confirmed bulk delete actions.
+- Added improved empty states for no rooms, no selected room, no measurements in the project, and no rows matching filters.
+- Kept backend APIs, database schema, measurement calculations, BOQ, quotation, PDF, auth, dashboard, and other workspace tabs unchanged.
+- Verified `tsc --noEmit` passes for `apps/web`.
+- Verified `next build` passes for `apps/web`.
+
 ## 2026-06-20
 
 ### Sprint 4.2 Room and Measurement Templates

@@ -27,15 +27,15 @@ function runAction(action?: () => unknown | Promise<unknown>) {
 
 export function PageHeader({ eyebrow, title, description, action, onAction }: PageHeaderProps) {
   return (
-    <div className="mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-      <div>
-        <p className="text-sm font-medium uppercase tracking-wide text-slate-500">{eyebrow}</p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-950 md:text-3xl">
+    <div className="mb-6 flex flex-col justify-between gap-4 rounded-3xl border border-slate-200 bg-gradient-to-br from-white via-white to-slate-50 p-5 shadow-soft md:flex-row md:items-end md:p-6">
+      <div className="min-w-0">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-700">{eyebrow}</p>
+        <h1 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-slate-950 md:text-3xl">
           {title}
         </h1>
-        <p className="mt-2 max-w-2xl text-sm text-slate-500">{description}</p>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">{description}</p>
       </div>
-      {action ? <Button onClick={() => runAction(onAction)}>{action}</Button> : null}
+      {action ? <Button className="w-full md:w-auto" onClick={() => runAction(onAction)}>{action}</Button> : null}
     </div>
   );
 }

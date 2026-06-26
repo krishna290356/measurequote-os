@@ -296,7 +296,7 @@ export default function SettingsPage() {
                 type="file"
                 accept="image/*"
                 onChange={handleLogoChange}
-                className="block w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm file:mr-4 file:rounded-md file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-white"
+                className="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm shadow-slate-950/[0.02] file:mr-4 file:rounded-lg file:border-0 file:bg-slate-950 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
               />
             </label>
             <div className="flex items-center gap-4 rounded-lg border bg-slate-50 p-4">

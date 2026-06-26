@@ -114,6 +114,8 @@ export const masterDataApi = {
       api.post<Project>(`/api/v1/companies/${companyId}/projects`, payload),
     update: (companyId: string, projectId: string, payload: Partial<ProjectPayload>) =>
       api.patch<Project>(`/api/v1/companies/${companyId}/projects/${projectId}`, payload),
+    delete: (companyId: string, projectId: string) =>
+      api.delete<null>(`/api/v1/companies/${companyId}/projects/${projectId}`),
   },
   rooms: {
     list: (companyId: string, projectId: string) =>

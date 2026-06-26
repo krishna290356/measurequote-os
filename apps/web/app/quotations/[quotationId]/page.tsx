@@ -91,11 +91,11 @@ function QuotationUpdateFields({ quotation }: { quotation: QuotationWithLines | 
 
 function MoneyRow({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className="flex items-center justify-between border-b py-2 last:border-b-0">
-      <span className={strong ? "text-sm font-semibold text-slate-950" : "text-sm text-slate-500"}>
+    <div className="flex min-w-0 items-center justify-between gap-3 border-b py-2 last:border-b-0">
+      <span className={strong ? "min-w-0 text-sm font-semibold text-slate-950" : "min-w-0 text-sm text-slate-500"}>
         {label}
       </span>
-      <span className={strong ? "text-base font-bold text-slate-950" : "text-sm font-semibold text-slate-950"}>
+      <span className={strong ? "shrink-0 whitespace-nowrap break-normal text-right text-[0.95rem] font-bold text-slate-950" : "shrink-0 whitespace-nowrap break-normal text-right text-sm font-semibold text-slate-950"}>
         {value}
       </span>
     </div>

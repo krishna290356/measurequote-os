@@ -10,17 +10,17 @@ type ProjectWorkspaceTabsProps = {
 
 export function ProjectWorkspaceTabs({ activeTab, onTabChange }: ProjectWorkspaceTabsProps) {
   return (
-    <Card className="border-slate-200">
-      <CardContent className="flex gap-2 overflow-x-auto p-2">
+    <Card className="border-slate-200 bg-white/90 shadow-sm">
+      <CardContent className="flex gap-2 overflow-x-auto p-2 [scrollbar-width:none] md:[scrollbar-width:auto]">
         {workspaceTabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => onTabChange(tab.id)}
             className={cn(
-              "rounded-xl px-4 py-2 text-sm font-medium transition",
+              "shrink-0 rounded-xl px-4 py-2 text-sm font-semibold transition",
               activeTab === tab.id
-                ? "bg-slate-950 text-white shadow-sm"
+                ? "bg-slate-950 text-white shadow-sm shadow-slate-950/10"
                 : "text-slate-600 hover:bg-slate-100 hover:text-slate-950",
             )}
           >

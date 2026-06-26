@@ -55,6 +55,7 @@ $env:DEV_AUTH_EMAIL="dev@example.com"
 - `/api/v1/companies/{company_id}/clients`
 - `/api/v1/companies/{company_id}/projects`
 - `/api/v1/companies/{company_id}/projects/{project_id}/rooms`
+- `/api/v1/companies/{company_id}/projects/{project_id}/documents`
 - `/api/v1/companies/{company_id}/projects/{project_id}/measurements`
 - `/api/v1/companies/{company_id}/projects/{project_id}/deductions/{deduction_id}`
 

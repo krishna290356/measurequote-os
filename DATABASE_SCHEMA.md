@@ -93,6 +93,43 @@ Room/area grouping inside a project.
 - `created_at timestamptz`
 - `updated_at timestamptz`
 
+### project_documents
+
+Project-scoped document metadata for files stored in Supabase Storage bucket `project-documents`.
+
+- `id uuid primary key`
+- `company_id uuid references companies(id)`
+- `project_id uuid references projects(id)`
+- `uploaded_by uuid references auth.users(id)`
+- `document_name text not null`
+- `document_type text not null`
+- `storage_path text not null`
+- `file_size bigint not null`
+- `mime_type text not null`
+- `notes text`
+- `created_at timestamptz`
+- `updated_at timestamptz`
+
+Storage path convention:
+
+```text
+company-id/project-id/filename
+```
+
+Supported document types:
+
+- Floor Plan
+- Site Photo
+- Quotation
+- Invoice
+- Approval
+- Contract
+- Electrical Drawing
+- Plumbing Drawing
+- 3D Design
+- Material Sample
+- Other
+
 ### measurement_rows
 
 Room-wise measurement line items.

@@ -4,8 +4,12 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { FormModal } from "@/components/form-modal";
 import { SelectField, TextareaField, TextField } from "@/components/form-fields";
+import { ProjectBulkMeasurementModal } from "@/components/project-workspace/project-bulk-measurement-modal";
 import { formatLabel } from "@/components/project-workspace/project-workspace-utils";
-import type { WorkspaceModalsState } from "@/components/project-workspace/project-workspace-types";
+import type {
+  BulkMeasurementCreateResult,
+  WorkspaceModalsState,
+} from "@/components/project-workspace/project-workspace-types";
 import {
   getMeasurementTemplates,
   roomTemplates,
@@ -13,8 +17,14 @@ import {
   type RoomTemplate,
   type RoomTemplateKey,
 } from "@/components/project-workspace/project-workspace-templates";
-import { measurementCalculationTypes, measurementUnits, type MeasurementDeduction, type MeasurementRow } from "@/lib/measurement-api";
-import type { Room } from "@/lib/master-data-api";
+import {
+  measurementCalculationTypes,
+  measurementUnits,
+  type MeasurementDeduction,
+  type MeasurementPayload,
+  type MeasurementRow,
+} from "@/lib/measurement-api";
+import type { Project, Room } from "@/lib/master-data-api";
 import type { BoqItem } from "@/lib/boq-api";
 import { formatMoney } from "@/lib/quotation-management";
 import { Button } from "@/components/ui/button";
@@ -24,9 +34,13 @@ import { cn } from "@/lib/utils";
 type ProjectWorkspaceModalsProps = WorkspaceModalsState & {
   isTemplateModalOpen: boolean;
   templateTargetRoom: Room | null;
+  project: Project;
+  rooms: Room[];
+  selectedRoomId: string;
   selectedMeasurement: MeasurementRow | null;
   isSubmitting: boolean;
   isTemplateSubmitting: boolean;
+  isBulkMeasurementSubmitting: boolean;
   isGeneratingQuotation: boolean;
   onRoomClose: () => void;
   onMeasurementClose: () => void;
@@ -34,6 +48,7 @@ type ProjectWorkspaceModalsProps = WorkspaceModalsState & {
   onBoqClose: () => void;
   onQuotationClose: () => void;
   onTemplateClose: () => void;
+  onBulkMeasurementClose: () => void;
   onRoomSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onMeasurementSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onDeductionSubmit: (event: FormEvent<HTMLFormElement>) => void;
@@ -45,6 +60,10 @@ type ProjectWorkspaceModalsProps = WorkspaceModalsState & {
     roomTemplateKey: RoomTemplateKey,
     templates: MeasurementTemplate[],
   ) => Promise<void>;
+  onCreateBulkMeasurements: (
+    roomId: string,
+    payloads: MeasurementPayload[],
+  ) => Promise<BulkMeasurementCreateResult>;
 };
 
 function MeasurementFields({ measurement }: { measurement?: MeasurementRow | null }) {
@@ -348,14 +367,19 @@ export function ProjectWorkspaceModals({
   measurementModalMode,
   deductionModalMode,
   isQuotationModalOpen,
+  isBulkMeasurementModalOpen,
   isTemplateModalOpen,
   templateTargetRoom,
+  project,
+  rooms,
+  selectedRoomId,
   editingRoom,
   editingDeduction,
   editingBoqItem,
   selectedMeasurement,
   isSubmitting,
   isTemplateSubmitting,
+  isBulkMeasurementSubmitting,
   isGeneratingQuotation,
   onRoomClose,
   onMeasurementClose,
@@ -363,6 +387,7 @@ export function ProjectWorkspaceModals({
   onBoqClose,
   onQuotationClose,
   onTemplateClose,
+  onBulkMeasurementClose,
   onRoomSubmit,
   onMeasurementSubmit,
   onDeductionSubmit,
@@ -370,9 +395,20 @@ export function ProjectWorkspaceModals({
   onQuotationSubmit,
   onCreateRoomFromTemplate,
   onCreateMeasurementTemplates,
+  onCreateBulkMeasurements,
 }: ProjectWorkspaceModalsProps) {
   return (
     <>
+      <ProjectBulkMeasurementModal
+        open={isBulkMeasurementModalOpen}
+        project={project}
+        rooms={rooms}
+        selectedRoomId={selectedRoomId}
+        isSubmitting={isBulkMeasurementSubmitting}
+        onClose={onBulkMeasurementClose}
+        onCreateAll={onCreateBulkMeasurements}
+      />
+
       <TemplatePickerModal
         open={isTemplateModalOpen}
         targetRoom={templateTargetRoom}

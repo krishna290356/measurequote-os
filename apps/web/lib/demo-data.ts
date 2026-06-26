@@ -1,11 +1,8 @@
 import {
   Calculator,
-  ClipboardList,
-  DoorOpen,
-  FileText,
   FolderKanban,
+  Images,
   LayoutDashboard,
-  Ruler,
   Settings,
   UsersRound,
 } from "lucide-react";
@@ -14,10 +11,7 @@ export const navigationItems = [
   { title: "Dashboard", href: "/", icon: LayoutDashboard },
   { title: "Clients", href: "/clients", icon: UsersRound },
   { title: "Projects", href: "/projects", icon: FolderKanban },
-  { title: "Rooms", href: "/rooms", icon: DoorOpen },
-  { title: "Measurements", href: "/measurements", icon: Ruler },
-  { title: "BOQ", href: "/boq", icon: ClipboardList },
-  { title: "Quotations", href: "/quotations", icon: FileText },
+  { title: "Site Gallery", href: "/site-gallery", icon: Images },
   { title: "Settings", href: "/settings", icon: Settings },
 ];
 

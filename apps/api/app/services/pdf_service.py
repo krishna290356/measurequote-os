@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from html import escape
 from pathlib import Path
 import re
@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
 from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER, TA_RIGHT
+from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
@@ -49,12 +49,41 @@ def _as_decimal(value: Any) -> Decimal:
     return value if isinstance(value, Decimal) else Decimal(str(value))
 
 
+def _indian_number_format(value: Decimal, places: int = 2) -> str:
+    quantizer = Decimal("1") if places == 0 else Decimal("1").scaleb(-places)
+    rounded = value.quantize(quantizer, rounding=ROUND_HALF_UP)
+    sign = "-" if rounded < 0 else ""
+    normalized = f"{abs(rounded):.{places}f}"
+    integer_part, _, decimal_part = normalized.partition(".")
+    if len(integer_part) > 3:
+        last_three = integer_part[-3:]
+        leading = integer_part[:-3]
+        groups = []
+        while len(leading) > 2:
+            groups.insert(0, leading[-2:])
+            leading = leading[:-2]
+        if leading:
+            groups.insert(0, leading)
+        integer_part = ",".join([*groups, last_three])
+    return f"{sign}{integer_part}{f'.{decimal_part}' if places > 0 else ''}"
+
+
 def _currency_format(value: Any, prefix: str) -> str:
-    return f"{prefix}{_as_decimal(value):,.2f}"
+    return f"{prefix}{_indian_number_format(_as_decimal(value), 2)}"
 
 
 def _quantity(value: Any) -> str:
-    return f"{_as_decimal(value):,.3f}"
+    quantity = _as_decimal(value).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+    text = _indian_number_format(quantity, 3)
+    return text.rstrip("0").rstrip(".")
+
+
+def _percent_text(value: Any) -> str:
+    percent = _as_decimal(value).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+    text = f"{percent.normalize():f}"
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return text or "0"
 
 
 def _text(value: Any, fallback: str = "-") -> str:
@@ -64,14 +93,18 @@ def _text(value: Any, fallback: str = "-") -> str:
     return text if text else fallback
 
 
+def _upper_text(value: Any, fallback: str = "-") -> str:
+    return _text(value, fallback).upper()
+
+
 def _paragraph_text(value: Any, fallback: str = "-") -> str:
-    return escape(_text(value, fallback)).replace("\n", "<br/>")
+    return escape(_upper_text(value, fallback)).replace("\n", "<br/>")
 
 
 def _date_text(value: Any) -> str:
     if isinstance(value, datetime | date):
-        return value.strftime("%d %b %Y")
-    return _text(value)
+        return value.strftime("%d %b %Y").upper()
+    return _upper_text(value)
 
 
 def _filename_part(value: Any) -> str:
@@ -108,19 +141,20 @@ def _build_styles() -> tuple[dict[str, ParagraphStyle], str, str]:
             name="DocumentTitle",
             parent=sample_styles["Normal"],
             fontName="Helvetica-Bold",
-            fontSize=15,
-            leading=18,
-            textColor=colors.white,
-            alignment=TA_CENTER,
-            spaceAfter=4,
+            fontSize=16,
+            leading=19,
+            textColor=TABLE_HEADER_COLOR,
+            alignment=TA_LEFT,
+            spaceAfter=3,
         ),
         "QuoteMeta": ParagraphStyle(
             name="QuoteMeta",
             parent=sample_styles["Normal"],
-            fontSize=8.5,
+            fontName="Helvetica-Bold",
+            fontSize=8,
             leading=11,
-            textColor=colors.HexColor("#E5E7EB"),
-            alignment=TA_RIGHT,
+            textColor=TABLE_HEADER_COLOR,
+            alignment=TA_LEFT,
         ),
         "Body": ParagraphStyle(
             name="Body",
@@ -144,6 +178,32 @@ def _build_styles() -> tuple[dict[str, ParagraphStyle], str, str]:
             leading=10,
             textColor=ACCENT_COLOR,
             spaceAfter=5,
+        ),
+        "RoomTitle": ParagraphStyle(
+            name="RoomTitle",
+            parent=sample_styles["Normal"],
+            fontName="Helvetica-Bold",
+            fontSize=11,
+            leading=14,
+            textColor=colors.white,
+        ),
+        "RoomSummary": ParagraphStyle(
+            name="RoomSummary",
+            parent=sample_styles["Normal"],
+            fontName="Helvetica-Bold",
+            fontSize=7.5,
+            leading=10,
+            textColor=MUTED_COLOR,
+            alignment=TA_CENTER,
+        ),
+        "RoomSummaryValue": ParagraphStyle(
+            name="RoomSummaryValue",
+            parent=sample_styles["Normal"],
+            fontName=currency_font,
+            fontSize=9,
+            leading=12,
+            textColor=INK_COLOR,
+            alignment=TA_CENTER,
         ),
         "CardTitle": ParagraphStyle(
             name="CardTitle",
@@ -169,6 +229,14 @@ def _build_styles() -> tuple[dict[str, ParagraphStyle], str, str]:
             fontSize=8.5,
             leading=11.5,
             textColor=INK_COLOR,
+        ),
+        "TableCenter": ParagraphStyle(
+            name="TableCenter",
+            parent=sample_styles["Normal"],
+            fontSize=8.5,
+            leading=11.5,
+            textColor=INK_COLOR,
+            alignment=TA_CENTER,
         ),
         "TableRight": ParagraphStyle(
             name="TableRight",
@@ -212,6 +280,15 @@ def _build_styles() -> tuple[dict[str, ParagraphStyle], str, str]:
             textColor=colors.white,
             alignment=TA_RIGHT,
         ),
+        "RoomTotalValue": ParagraphStyle(
+            name="RoomTotalValue",
+            parent=sample_styles["Normal"],
+            fontName=currency_font,
+            fontSize=10.5,
+            leading=13,
+            textColor=colors.white,
+            alignment=TA_RIGHT,
+        ),
         "Signature": ParagraphStyle(
             name="Signature",
             parent=sample_styles["Normal"],
@@ -232,36 +309,67 @@ def _field(
     fallback: str = "-",
 ) -> Paragraph:
     field_text = (
-        f"<font color='#64748B'>{escape(label)}</font><br/>"
+        f"<font color='#64748B'>{escape(_upper_text(label))}</font><br/>"
         f"<b>{_paragraph_text(value, fallback)}</b>"
     )
     return Paragraph(field_text, styles["Body"])
+
+
+def _fit_canvas_text(canvas: Any, text: str, font_name: str, font_size: float, max_width: float) -> str:
+    if pdfmetrics.stringWidth(text, font_name, font_size) <= max_width:
+        return text
+
+    ellipsis = "..."
+    trimmed = text
+    while trimmed and pdfmetrics.stringWidth(f"{trimmed}{ellipsis}", font_name, font_size) > max_width:
+        trimmed = trimmed[:-1]
+    return f"{trimmed.rstrip()}{ellipsis}" if trimmed else ellipsis
 
 
 def _draw_page_footer(
     canvas: Any,
     doc: SimpleDocTemplate,
     company_name: str,
-    contact_text: str,
+    footer_address: str,
+    footer_contact: str,
 ) -> None:
     canvas.saveState()
     page_width, _ = A4
-    footer_y = 8 * mm
+    max_width = page_width - doc.leftMargin - doc.rightMargin
     canvas.setStrokeColor(BORDER_COLOR)
     canvas.setLineWidth(0.35)
     canvas.line(
         doc.leftMargin,
-        footer_y + 6 * mm,
+        25 * mm,
         page_width - doc.rightMargin,
-        footer_y + 6 * mm,
+        25 * mm,
     )
     canvas.setFillColor(INK_COLOR)
-    canvas.setFont("Helvetica-Bold", 8.5)
-    canvas.drawString(doc.leftMargin, footer_y + 3 * mm, f"Thank you for choosing {company_name}")
+    canvas.setFont("Helvetica-Bold", 8)
+    canvas.drawCentredString(
+        page_width / 2,
+        20 * mm,
+        _fit_canvas_text(
+            canvas,
+            f"THANK YOU FOR CHOOSING {company_name}",
+            "Helvetica-Bold",
+            8,
+            max_width,
+        ),
+    )
     canvas.setFillColor(MUTED_COLOR)
-    canvas.setFont("Helvetica", 7.5)
-    canvas.drawRightString(page_width - doc.rightMargin, footer_y + 3 * mm, contact_text)
-    canvas.drawCentredString(page_width / 2, footer_y - 1 * mm, f"Page {doc.page}")
+    canvas.setFont("Helvetica", 7)
+    canvas.drawCentredString(
+        page_width / 2,
+        15.5 * mm,
+        _fit_canvas_text(canvas, footer_address, "Helvetica", 7, max_width),
+    )
+    canvas.drawCentredString(
+        page_width / 2,
+        11 * mm,
+        _fit_canvas_text(canvas, footer_contact, "Helvetica", 7, max_width),
+    )
+    canvas.drawCentredString(page_width / 2, 6.5 * mm, f"PAGE {doc.page}")
     canvas.restoreState()
 
 
@@ -274,6 +382,161 @@ def _money_paragraph(
         _currency_format(value, currency_prefix),
         style,
     )
+
+
+def _split_tax_amount(value: Any) -> tuple[Decimal, Decimal]:
+    total_tax = _as_decimal(value)
+    sgst = (total_tax / Decimal("2")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return sgst, total_tax - sgst
+
+
+def _room_sort_value(value: Any) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 9999
+
+
+def _group_lines_by_room(lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    groups: dict[str, dict[str, Any]] = {}
+    for line in lines:
+        room_id = _text(line.get("room_id"), "unassigned")
+        group = groups.setdefault(
+            room_id,
+            {
+                "room_id": room_id,
+                "room_name": _upper_text(line.get("room_name"), "UNASSIGNED BOQ ITEMS"),
+                "room_sort_order": _room_sort_value(line.get("room_sort_order")),
+                "lines": [],
+            },
+        )
+        group["lines"].append(line)
+
+    if not groups and not lines:
+        groups["unassigned"] = {
+            "room_id": "unassigned",
+            "room_name": "UNASSIGNED BOQ ITEMS",
+            "room_sort_order": 9999,
+            "lines": [],
+        }
+
+    return sorted(
+        groups.values(),
+        key=lambda group: (group["room_sort_order"], group["room_name"]),
+    )
+
+
+def _room_totals(lines: list[dict[str, Any]]) -> tuple[Decimal, Decimal, str, str]:
+    total_quantity = sum((_as_decimal(line.get("quantity")) for line in lines), Decimal("0"))
+    room_total = sum((_as_decimal(line.get("amount")) for line in lines), Decimal("0"))
+    units = {_upper_text(line.get("unit")) for line in lines if _text(line.get("unit"), "")}
+    rates = {_as_decimal(line.get("rate")) for line in lines}
+    unit_label = next(iter(units)) if len(units) == 1 else "MIXED"
+    rate_label = "MIXED RATES" if len(rates) != 1 else ""
+    return total_quantity, room_total, unit_label, rate_label
+
+
+def _room_pricing_table(
+    *,
+    room_group: dict[str, Any],
+    styles: dict[str, ParagraphStyle],
+    currency_prefix: str,
+) -> Table:
+    room_lines = room_group["lines"]
+    total_quantity, room_total, unit_label, rate_label = _room_totals(room_lines)
+    if not rate_label and room_lines:
+        rate_label = (
+            f"{_currency_format(room_lines[0].get('rate'), currency_prefix)} / "
+            f"{unit_label if unit_label != 'MIXED' else 'UNIT'}"
+        )
+
+    rows: list[list[Any]] = [
+        [Paragraph(_paragraph_text(room_group["room_name"]), styles["RoomTitle"]), "", "", "", ""],
+        [
+            Paragraph("TOTAL QUANTITY", styles["RoomSummary"]),
+            Paragraph(f"{_quantity(total_quantity)} {unit_label}", styles["RoomSummaryValue"]),
+            Paragraph("RATE", styles["RoomSummary"]),
+            Paragraph(rate_label or "-", styles["RoomSummaryValue"]),
+            Paragraph(f"ROOM TOTAL<br/><b>{_currency_format(room_total, currency_prefix)}</b>", styles["RoomSummaryValue"]),
+        ],
+        [
+            Paragraph("DESCRIPTION", styles["TableHeader"]),
+            Paragraph("QTY", styles["TableHeader"]),
+            Paragraph("UNIT", styles["TableHeader"]),
+            Paragraph("RATE", styles["TableHeader"]),
+            Paragraph("AMOUNT", styles["TableHeader"]),
+        ],
+    ]
+
+    for line in room_lines:
+        rows.append(
+            [
+                Paragraph(_paragraph_text(line.get("description")), styles["TableBody"]),
+                Paragraph(_quantity(line.get("quantity")), styles["TableRight"]),
+                Paragraph(_paragraph_text(line.get("unit")), styles["TableCenter"]),
+                _money_paragraph(line.get("rate"), currency_prefix, styles["TableRight"]),
+                _money_paragraph(line.get("amount"), currency_prefix, styles["TableRight"]),
+            ]
+        )
+
+    if not room_lines:
+        rows.append(
+            [
+                Paragraph("NO LINE ITEMS.", styles["TableBody"]),
+                "",
+                "",
+                "",
+                "",
+            ]
+        )
+
+    rows.append(
+        [
+            Paragraph("ROOM TOTAL", styles["GrandTotalLabel"]),
+            "",
+            "",
+            "",
+            _money_paragraph(room_total, currency_prefix, styles["RoomTotalValue"]),
+        ]
+    )
+
+    item_start = 3
+    total_row = len(rows) - 1
+    table = Table(
+        rows,
+        colWidths=[68 * mm, 22 * mm, 18 * mm, 27 * mm, 33 * mm],
+        repeatRows=3,
+        rowSplitRange=(4, max(4, total_row)),
+    )
+    table_style_commands: list[tuple[Any, ...]] = [
+        ("SPAN", (0, 0), (-1, 0)),
+        ("BACKGROUND", (0, 0), (-1, 0), TABLE_HEADER_COLOR),
+        ("BACKGROUND", (0, 1), (-1, 1), colors.HexColor("#F8FAFC")),
+        ("BACKGROUND", (0, 2), (-1, 2), colors.HexColor("#334155")),
+        ("TEXTCOLOR", (0, 2), (-1, 2), colors.white),
+        ("SPAN", (0, total_row), (3, total_row)),
+        ("BACKGROUND", (0, total_row), (-1, total_row), TABLE_HEADER_COLOR),
+        ("LINEBELOW", (0, 0), (-1, 0), 1, ACCENT_COLOR),
+        ("GRID", (0, 1), (-1, total_row), 0.25, BORDER_COLOR),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("ALIGN", (1, item_start), (1, total_row), "RIGHT"),
+        ("ALIGN", (3, item_start), (4, total_row), "RIGHT"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 7),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+    ]
+    if total_row > item_start:
+        table_style_commands.append(
+            (
+                "ROWBACKGROUNDS",
+                (0, item_start),
+                (-1, total_row - 1),
+                [colors.white, colors.HexColor("#FAFAFA")],
+            )
+        )
+    table.setStyle(TableStyle(table_style_commands))
+    return table
 
 
 def _logo_suffix(url: str, content_type: str = "") -> str:
@@ -372,68 +635,61 @@ def generate_quotation_pdf(
         rightMargin=16 * mm,
         leftMargin=16 * mm,
         topMargin=12 * mm,
-        bottomMargin=17 * mm,
-        title=f"Quotation {quotation['quotation_number']}",
+        bottomMargin=31 * mm,
+        title=f"QUOTATION {quotation['quotation_number']}",
     )
 
     story: list[Any] = []
-    company_name = _text(company.get("legal_name") or company.get("name"), "Company")
-    company_contact = [
-        _text(company.get("address"), ""),
-        " | ".join(
-            part
-            for part in [
-                _text(company.get("phone"), ""),
-                _text(company.get("email"), ""),
-            ]
-            if part
-        ),
-    ]
-    contact_text = " | ".join(part for part in company_contact if part) or "MeasureQuote OS"
+    company_name = _upper_text(company.get("legal_name") or company.get("name"), "COMPANY")
+    company_address = _upper_text(company.get("address"), "")
+    company_phone = _upper_text(company.get("phone"), "")
+    company_email = _upper_text(company.get("email"), "")
+    company_gst = _upper_text(company.get("tax_label"), "-")
+    footer_address = company_address or company_name
+    footer_contact = " | ".join(part for part in [company_phone, company_email] if part) or "MEASUREQUOTE OS"
     logo, logo_temp_path = _logo_image(company["logo_url"] if "logo_url" in company else None)
-    company_block: list[Any] = []
+
+    title_block: list[Any] = []
     if logo is not None:
-        company_block.extend([logo, Spacer(1, 4)])
-    company_block.extend(
+        title_block.extend([logo, Spacer(1, 5)])
+    title_block.extend(
         [
-            Paragraph(escape(company_name), styles["CompanyName"]),
+            Paragraph("QUOTATION", styles["DocumentTitle"]),
             Paragraph(
-                _paragraph_text("\n".join(part for part in company_contact if part), ""),
-                styles["Muted"],
+                (
+                    f"QUOTATION NO: {_upper_text(quotation.get('quotation_number'))}<br/>"
+                    f"DATE: {_date_text(quotation.get('created_at'))}<br/>"
+                    f"VERSION: {_upper_text(quotation.get('version'))}"
+                ),
+                styles["QuoteMeta"],
             ),
         ]
     )
-    quote_block = [
-        Paragraph("QUOTATION", styles["DocumentTitle"]),
+
+    company_info = [
+        Paragraph(escape(company_name), styles["CompanyName"]),
         Paragraph(
-            f"<b>No</b>: {escape(_text(quotation.get('quotation_number')))}",
-            styles["QuoteMeta"],
+            _paragraph_text(
+                "\n".join(
+                    [
+                        company_address,
+                        f"PHONE: {company_phone}" if company_phone else "",
+                        f"EMAIL: {company_email}" if company_email else "",
+                        f"GST NUMBER: {company_gst}",
+                    ]
+                ),
+                "",
+            ),
+            styles["Muted"],
         ),
-        Paragraph(
-            f"<b>Date</b>: {escape(_date_text(quotation.get('created_at')))}",
-            styles["QuoteMeta"],
-        ),
-        Paragraph(f"<b>Version</b>: {escape(str(quotation.get('version')))}", styles["QuoteMeta"]),
     ]
-    quote_card = Table([[quote_block]], colWidths=[50 * mm])
-    quote_card.setStyle(
-        TableStyle(
-            [
-                ("BACKGROUND", (0, 0), (-1, -1), TABLE_HEADER_COLOR),
-                ("BOX", (0, 0), (-1, -1), 0.6, TABLE_HEADER_COLOR),
-                ("LEFTPADDING", (0, 0), (-1, -1), 9),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 9),
-                ("TOPPADDING", (0, 0), (-1, -1), 8),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
-            ]
-        )
-    )
-    header = Table([[company_block, quote_card]], colWidths=[112 * mm, 50 * mm])
+    header = Table([[title_block, company_info]], colWidths=[82 * mm, 80 * mm])
     header.setStyle(
         TableStyle(
             [
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+                ("ALIGN", (1, 0), (1, 0), "RIGHT"),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 9),
             ]
         )
     )
@@ -488,77 +744,28 @@ def generate_quotation_pdf(
     )
     story.append(details)
     story.append(Spacer(1, 12))
-    story.append(Paragraph("SCOPE & PRICING", styles["SectionLabel"]))
-
-    item_rows: list[list[Any]] = [
-        [
-            Paragraph("#", styles["TableHeader"]),
-            Paragraph("Description", styles["TableHeader"]),
-            Paragraph("Qty", styles["TableHeader"]),
-            Paragraph("Unit", styles["TableHeader"]),
-            Paragraph("Rate", styles["TableHeader"]),
-            Paragraph("Amount", styles["TableHeader"]),
-        ]
-    ]
-    for serial_number, line in enumerate(lines, start=1):
-        item_rows.append(
-            [
-                Paragraph(str(serial_number), styles["TableBody"]),
-                Paragraph(_paragraph_text(line.get("description")), styles["TableBody"]),
-                Paragraph(_quantity(line.get("quantity")), styles["TableRight"]),
-                Paragraph(escape(_text(line.get("unit"))), styles["TableBody"]),
-                _money_paragraph(line.get("rate"), currency_prefix, styles["TableRight"]),
-                _money_paragraph(line.get("amount"), currency_prefix, styles["TableRight"]),
-            ]
+    story.append(Paragraph("ROOM-WISE SCOPE & PRICING", styles["SectionLabel"]))
+    for room_group in _group_lines_by_room(lines):
+        story.append(
+            _room_pricing_table(
+                room_group=room_group,
+                styles=styles,
+                currency_prefix=currency_prefix,
+            )
         )
-
-    if len(item_rows) == 1:
-        item_rows.append(
-            [
-                "",
-                Paragraph("No line items.", styles["TableBody"]),
-                "",
-                "",
-                "",
-                "",
-            ]
-        )
-
-    line_table = Table(
-        item_rows,
-        colWidths=[10 * mm, 68 * mm, 22 * mm, 17 * mm, 23 * mm, 28 * mm],
-        repeatRows=1,
-    )
-    line_table.setStyle(
-        TableStyle(
-            [
-                ("BACKGROUND", (0, 0), (-1, 0), TABLE_HEADER_COLOR),
-                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                ("LINEBELOW", (0, 0), (-1, 0), 1, ACCENT_COLOR),
-                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#FAFAFA")]),
-                ("GRID", (0, 0), (-1, -1), 0.25, BORDER_COLOR),
-                ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("ALIGN", (0, 1), (0, -1), "CENTER"),
-                ("ALIGN", (2, 1), (2, -1), "RIGHT"),
-                ("ALIGN", (4, 1), (5, -1), "RIGHT"),
-                ("LEFTPADDING", (0, 0), (-1, -1), 6),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
-                ("TOPPADDING", (0, 0), (-1, -1), 6),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
-            ]
-        )
-    )
-    story.append(line_table)
+        story.append(Spacer(1, 8))
     story.append(Spacer(1, 10))
 
+    sgst_amount, cgst_amount = _split_tax_amount(quotation.get("tax_amount"))
+    half_tax_percent = _as_decimal(quotation.get("tax_percent")) / Decimal("2")
     totals = Table(
         [
             [
-                Paragraph("Subtotal", styles["TotalsLabel"]),
+                Paragraph("SUBTOTAL", styles["TotalsLabel"]),
                 _money_paragraph(quotation.get("subtotal"), currency_prefix, styles["TotalsValue"]),
             ],
             [
-                Paragraph("Discount", styles["TotalsLabel"]),
+                Paragraph("DISCOUNT", styles["TotalsLabel"]),
                 _money_paragraph(
                     quotation.get("discount_amount"),
                     currency_prefix,
@@ -567,17 +774,20 @@ def generate_quotation_pdf(
             ],
             [
                 Paragraph(
-                    f"Tax ({_quantity(quotation.get('tax_percent')).rstrip('0').rstrip('.')}%)",
+                    f"SGST ({_percent_text(half_tax_percent)}%)",
                     styles["TotalsLabel"],
                 ),
-                _money_paragraph(
-                    quotation.get("tax_amount"),
-                    currency_prefix,
-                    styles["TotalsValue"],
-                ),
+                _money_paragraph(sgst_amount, currency_prefix, styles["TotalsValue"]),
             ],
             [
-                Paragraph("Grand Total", styles["GrandTotalLabel"]),
+                Paragraph(
+                    f"CGST ({_percent_text(half_tax_percent)}%)",
+                    styles["TotalsLabel"],
+                ),
+                _money_paragraph(cgst_amount, currency_prefix, styles["TotalsValue"]),
+            ],
+            [
+                Paragraph("GRAND TOTAL", styles["GrandTotalLabel"]),
                 _money_paragraph(
                     quotation.get("total"),
                     currency_prefix,
@@ -592,9 +802,9 @@ def generate_quotation_pdf(
         TableStyle(
             [
                 ("BOX", (0, 0), (-1, -1), 0.5, BORDER_COLOR),
-                ("LINEBELOW", (0, 0), (-1, 2), 0.25, BORDER_COLOR),
-                ("BACKGROUND", (0, 0), (-1, 2), colors.HexColor("#FBFCFE")),
-                ("BACKGROUND", (0, 3), (-1, 3), TABLE_HEADER_COLOR),
+                ("LINEBELOW", (0, 0), (-1, 3), 0.25, BORDER_COLOR),
+                ("BACKGROUND", (0, 0), (-1, 3), colors.HexColor("#FBFCFE")),
+                ("BACKGROUND", (0, 4), (-1, 4), TABLE_HEADER_COLOR),
                 ("ALIGN", (1, 0), (1, -1), "RIGHT"),
                 ("LEFTPADDING", (0, 0), (-1, -1), 10),
                 ("RIGHTPADDING", (0, 0), (-1, -1), 10),
@@ -648,13 +858,13 @@ def generate_quotation_pdf(
         [
             [
                 Paragraph(
-                    "We look forward to crafting a refined interior experience for your space.",
+                    "WE LOOK FORWARD TO CRAFTING A REFINED INTERIOR EXPERIENCE FOR YOUR SPACE.",
                     styles["Muted"],
                 ),
                 [
                     Spacer(1, 10),
-                    Paragraph("Authorized Signature", styles["Signature"]),
-                    Paragraph(f"For {escape(company_name)}", styles["Muted"]),
+                    Paragraph("AUTHORIZED SIGNATURE", styles["Signature"]),
+                    Paragraph(f"FOR {escape(company_name)}", styles["Muted"]),
                 ],
             ],
         ],
@@ -680,10 +890,10 @@ def generate_quotation_pdf(
         doc.build(
             story,
             onFirstPage=lambda canvas, document: _draw_page_footer(
-                canvas, document, company_name, contact_text
+                canvas, document, company_name, footer_address, footer_contact
             ),
             onLaterPages=lambda canvas, document: _draw_page_footer(
-                canvas, document, company_name, contact_text
+                canvas, document, company_name, footer_address, footer_contact
             ),
         )
     finally:

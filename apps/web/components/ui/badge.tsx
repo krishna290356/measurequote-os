@@ -8,7 +8,7 @@ export function Badge({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
   return (
     <div
       className={cn(
-        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold text-muted-foreground",
+        "inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold leading-none text-slate-600 shadow-sm shadow-slate-950/[0.02]",
         className,
       )}
       {...props}

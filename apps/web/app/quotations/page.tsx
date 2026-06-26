@@ -14,6 +14,7 @@ import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { LoadingSkeleton } from "@/components/ui/loading-skeleton";
 import { type Project } from "@/lib/master-data-api";
 import {
   formatDate,
@@ -135,7 +136,7 @@ function QuotationSkeleton() {
         {Array.from({ length: 6 }).map((_, index) => (
           <div key={index} className="grid gap-3 md:grid-cols-7">
             {Array.from({ length: 7 }).map((__, cellIndex) => (
-              <div key={cellIndex} className="h-9 animate-pulse rounded bg-slate-100" />
+              <LoadingSkeleton key={cellIndex} className="h-9 rounded-xl" />
             ))}
           </div>
         ))}

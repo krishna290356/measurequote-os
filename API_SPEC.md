@@ -18,6 +18,7 @@ Current backend foundation implements only:
 - Clients
 - Projects
 - Rooms
+- Project documents
 - Measurement rows
 - Measurement deductions
 - BOQ items
@@ -151,6 +152,70 @@ Update room.
 ### DELETE /api/v1/companies/{company_id}/projects/{project_id}/rooms/{room_id}
 
 Delete room when it has no dependent measurement rows.
+
+## Project Documents
+
+Project document files are stored in the private Supabase Storage bucket `project-documents`.
+The backend stores metadata in `project_documents` and keeps every record company- and project-scoped.
+
+Storage path convention:
+
+```text
+{company_id}/{project_id}/{filename}
+```
+
+Supported document types:
+
+- Floor Plan
+- Site Photo
+- Quotation
+- Invoice
+- Approval
+- Contract
+- Electrical Drawing
+- Plumbing Drawing
+- 3D Design
+- Material Sample
+- Other
+
+Supported uploads:
+
+- PDF
+- PNG, JPG, JPEG, WEBP
+- DOCX
+- XLSX
+- DWG exports when allowed by the browser
+
+### GET /api/v1/companies/{company_id}/projects/{project_id}/documents
+
+List project document metadata. Optional query params: `document_type`, `search`, `sort`, `limit`, and `offset`.
+
+### POST /api/v1/companies/{company_id}/projects/{project_id}/documents
+
+Create project document metadata after a successful Supabase Storage upload.
+
+Payload:
+
+- `document_name`
+- `document_type`
+- `storage_path`
+- `file_size`
+- `mime_type`
+- `notes`
+
+The backend validates that `storage_path` starts with `{company_id}/{project_id}/`.
+
+### GET /api/v1/companies/{company_id}/projects/{project_id}/documents/{document_id}
+
+Get project document metadata.
+
+### PATCH /api/v1/companies/{company_id}/projects/{project_id}/documents/{document_id}
+
+Update document name, type, or notes.
+
+### DELETE /api/v1/companies/{company_id}/projects/{project_id}/documents/{document_id}
+
+Delete project document metadata. The frontend deletes the matching Supabase Storage object as part of the document delete flow.
 
 ## Measurements
 

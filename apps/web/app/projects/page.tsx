@@ -13,6 +13,7 @@ import { LoadingState } from "@/components/loading-state";
 import { PageHeader } from "@/components/page-header";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   masterDataApi,
   type Client,
@@ -44,6 +45,9 @@ export default function ProjectsPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [modalMode, setModalMode] = useState<"create" | "edit" | null>(null);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
+  const [deletingProject, setDeletingProject] = useState<Project | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   async function loadProjects() {
     if (!selectedCompanyId) {
@@ -85,6 +89,41 @@ export default function ProjectsPage() {
   function openEditModal(project: Project) {
     setEditingProject(project);
     setModalMode("edit");
+  }
+
+  function openDeleteModal(project: Project) {
+    setError(null);
+    setSuccessMessage(null);
+    setDeletingProject(project);
+  }
+
+  function closeDeleteModal() {
+    if (!isDeleting) {
+      setDeletingProject(null);
+    }
+  }
+
+  async function confirmDeleteProject() {
+    if (!selectedCompanyId || !deletingProject) {
+      return;
+    }
+
+    const projectName = deletingProject.name;
+    setIsDeleting(true);
+    setError(null);
+    setSuccessMessage(null);
+    try {
+      await masterDataApi.projects.delete(selectedCompanyId, deletingProject.id);
+      setProjects((currentProjects) =>
+        currentProjects.filter((project) => project.id !== deletingProject.id),
+      );
+      setDeletingProject(null);
+      setSuccessMessage(`Deleted project "${projectName}".`);
+    } catch (caughtError) {
+      setError(caughtError instanceof Error ? caughtError.message : "Unable to delete project.");
+    } finally {
+      setIsDeleting(false);
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -145,6 +184,14 @@ export default function ProjectsPage() {
           <Button variant="ghost" size="sm" onClick={() => openEditModal(project)}>
             Edit
           </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-red-600 hover:bg-red-50 hover:text-red-700"
+            onClick={() => openDeleteModal(project)}
+          >
+            Delete
+          </Button>
         </div>
       ),
     },
@@ -173,6 +220,13 @@ export default function ProjectsPage() {
       ) : null}
       {isLoading || isCompanyLoading ? <LoadingState label="Loading projects..." /> : null}
       {error ? <ErrorState message={error} onRetry={loadProjects} /> : null}
+      {successMessage ? (
+        <Card className="border-emerald-200 bg-emerald-50 shadow-none">
+          <CardContent className="py-3 text-sm font-medium text-emerald-700">
+            {successMessage}
+          </CardContent>
+        </Card>
+      ) : null}
       {!isLoading && selectedCompanyId && clients.length === 0 ? (
         <EmptyState
           title="Add a client first"
@@ -244,6 +298,35 @@ export default function ProjectsPage() {
           ) : null}
         </div>
       </FormModal>
+
+      {deletingProject ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/20">
+            <div className="border-b border-slate-100 bg-gradient-to-br from-white to-red-50 p-6">
+              <h2 className="text-lg font-semibold tracking-[-0.01em] text-slate-950">
+                Delete project?
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-slate-500">
+                This action cannot be undone. Deleting this project may remove related rooms,
+                measurements, BOQ items, quotations, PDFs, and documents.
+              </p>
+            </div>
+            <div className="flex flex-col-reverse gap-3 bg-slate-50/80 px-6 py-4 sm:flex-row sm:justify-end">
+              <Button type="button" variant="outline" onClick={closeDeleteModal} disabled={isDeleting}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => void confirmDeleteProject()}
+                disabled={isDeleting}
+              >
+                {isDeleting ? "Deleting..." : "Delete Project"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -16,7 +16,7 @@ export const workspaceTabs: WorkspaceTabConfig[] = [
   { id: "measurements", label: "Measurements" },
   { id: "boq", label: "BOQ" },
   { id: "quotations", label: "Quotations" },
-  { id: "timeline", label: "Timeline" },
+  { id: "documents", label: "Documents" },
 ];
 
 export function optionalValue(value: FormDataEntryValue | null) {
@@ -80,6 +80,40 @@ export function buildMeasurementPayload(form: HTMLFormElement): MeasurementPaylo
     wastage_percent: decimalValue(formData.get("wastage_percent"), "0"),
     notes: optionalValue(formData.get("notes")),
   };
+}
+
+export function measurementRowToPayload(
+  measurement: MeasurementRow,
+  itemName = `${measurement.item_name} Copy`,
+): MeasurementPayload {
+  return {
+    item_name: itemName,
+    category: measurement.category,
+    input_unit: measurement.input_unit,
+    output_unit: measurement.output_unit,
+    calculation_type: measurement.calculation_type,
+    length: measurement.length,
+    width: measurement.width,
+    height: measurement.height,
+    quantity: measurement.quantity,
+    nos: measurement.nos,
+    wastage_percent: measurement.wastage_percent,
+    notes: measurement.notes,
+  };
+}
+
+export function formatMeasurementClipboardText(measurement: MeasurementRow, roomName: string) {
+  return [
+    `Item: ${measurement.item_name}`,
+    `Room: ${roomName}`,
+    `Length: ${measurement.length ?? "-"}`,
+    `Width: ${measurement.width ?? "-"}`,
+    `Height: ${measurement.height ?? "-"}`,
+    `Qty: ${measurement.quantity}`,
+    `Nos: ${measurement.nos}`,
+    `Wastage: ${measurement.wastage_percent}%`,
+    `Final Quantity: ${measurement.final_quantity} ${measurement.output_unit}`,
+  ].join("\n");
 }
 
 export function buildDeductionPayload(

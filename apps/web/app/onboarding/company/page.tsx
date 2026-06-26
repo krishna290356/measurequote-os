@@ -97,7 +97,7 @@ export default function CompanyOnboardingPage() {
                 <select
                   name="default_unit_system"
                   defaultValue="metric"
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm outline-none"
+                  className="flex h-10 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm shadow-slate-950/[0.02] outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
                 >
                   <option value="metric">metric</option>
                   <option value="imperial">imperial</option>
@@ -112,7 +112,7 @@ export default function CompanyOnboardingPage() {
                 <textarea
                   name="address"
                   rows={4}
-                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm shadow-slate-950/[0.02] outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
                 />
               </label>
               {error ? (

@@ -66,6 +66,12 @@ Use async SQLAlchemy with asyncpg for FastAPI database access.
 
 Reason: direct PostgreSQL access keeps the backend aligned with the Supabase schema while preserving explicit company-scoped authorization checks in route handlers.
 
+### 011 - Private Supabase Storage for Project Documents
+
+Store project document files in a private Supabase Storage bucket named `project-documents`, with metadata tracked in `project_documents`.
+
+Reason: project files can include client plans, contracts, approvals, and site photos, so access should remain company-scoped while keeping file handling separate from BOQ, quotation, and PDF logic.
+
 ## Deferred Decisions
 
 - Exact frontend route map

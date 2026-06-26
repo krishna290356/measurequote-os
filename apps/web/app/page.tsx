@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { useCompany } from "@/components/company-provider";
 import { EmptyState } from "@/components/empty-state";
@@ -14,43 +14,150 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  buildRecentActivity,
   loadDashboardData,
-  type DashboardActivity,
+  type DashboardQuotation,
   type DashboardData,
 } from "@/lib/dashboard-data";
-import { type ProjectStatus } from "@/lib/master-data-api";
+import { type Client, type Project } from "@/lib/master-data-api";
 import { formatDate, formatMoney } from "@/lib/quotation-management";
-
-const projectStatuses: ProjectStatus[] = [
-  "draft",
-  "measuring",
-  "quoted",
-  "approved",
-  "completed",
-  "archived",
-];
 
 function formatNumber(value: number) {
   return new Intl.NumberFormat("en-IN").format(value);
 }
 
-function activityTone(type: DashboardActivity["type"]) {
-  const tones: Record<DashboardActivity["type"], string> = {
-    client: "border-blue-200 bg-blue-50 text-blue-700",
-    project: "border-slate-200 bg-slate-50 text-slate-700",
-    room: "border-violet-200 bg-violet-50 text-violet-700",
-    measurement: "border-amber-200 bg-amber-50 text-amber-700",
-    boq: "border-emerald-200 bg-emerald-50 text-emerald-700",
-    quotation: "border-rose-200 bg-rose-50 text-rose-700",
-  };
-  return tones[type];
+function DashboardSection({
+  title,
+  description,
+  action,
+  children,
+}: {
+  title: string;
+  description: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Card>
+      <CardHeader className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <div>
+          <CardTitle>{title}</CardTitle>
+          <CardDescription>{description}</CardDescription>
+        </div>
+        {action}
+      </CardHeader>
+      <CardContent>{children}</CardContent>
+    </Card>
+  );
+}
+
+function DashboardEmptyCard({ message }: { message: string }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 px-5 py-10 text-center">
+      <p className="text-sm font-semibold text-slate-700">{message}</p>
+    </div>
+  );
+}
+
+function RecentProjectCard({
+  project,
+  client,
+}: {
+  project: Project;
+  client: Client | null;
+}) {
+  return (
+    <div className="flex h-full flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-soft">
+      <div className="space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-base font-semibold tracking-[-0.01em] text-slate-950">{project.name}</p>
+            <p className="mt-1 text-sm text-slate-500">{client?.name ?? "No client linked"}</p>
+          </div>
+          <StatusBadge status={project.status} />
+        </div>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Last updated</p>
+          <p className="mt-1 text-sm font-medium text-slate-700">
+            {formatDate(project.updated_at ?? project.created_at)}
+          </p>
+        </div>
+      </div>
+      <Button className="mt-5 w-full" variant="outline" asChild>
+        <Link href={`/projects/${project.id}`}>Open Project</Link>
+      </Button>
+    </div>
+  );
+}
+
+function RecentQuotationCard({ quotation }: { quotation: DashboardQuotation }) {
+  return (
+    <div className="flex h-full flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-soft">
+      <div className="space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-base font-semibold tracking-[-0.01em] text-slate-950">
+              {quotation.quotation_number}
+            </p>
+            <p className="mt-1 text-sm text-slate-500">{quotation.client?.name ?? "No client"}</p>
+          </div>
+          <Badge className="capitalize">{quotation.status}</Badge>
+        </div>
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Amount</p>
+            <p className="mt-1 text-xl font-semibold tracking-[-0.03em] text-slate-950">
+              {formatMoney(quotation.total)}
+            </p>
+          </div>
+          <div className="text-right">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">Created</p>
+            <p className="mt-1 text-sm font-medium text-slate-700">{formatDate(quotation.created_at)}</p>
+          </div>
+        </div>
+      </div>
+      <Button className="mt-5 w-full" variant="outline" asChild>
+        <Link href={`/quotations/${quotation.id}`}>Open</Link>
+      </Button>
+    </div>
+  );
+}
+
+function QuickActionCard() {
+  const actions = [
+    { label: "+ New Client", href: "/clients" },
+    { label: "+ New Project", href: "/projects" },
+    { label: "+ Generate BOQ", href: "/boq" },
+    { label: "+ Generate Quotation", href: "/quotations" },
+  ];
+
+  return (
+    <Card className="bg-slate-950 text-white shadow-lg shadow-slate-950/10">
+      <CardHeader>
+        <CardTitle className="text-white">Quick Actions</CardTitle>
+        <CardDescription className="text-slate-300">
+          Jump into the core workflows without leaving the workspace.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        {actions.map((action) => (
+          <Button
+            key={action.href}
+            className="h-12 min-w-0 w-full justify-center border-white/10 bg-white/10 px-3 text-center text-white hover:bg-white/15"
+            variant="outline"
+            asChild
+          >
+            <Link href={action.href}>
+              <span className="min-w-0 truncate">{action.label}</span>
+            </Link>
+          </Button>
+        ))}
+      </CardContent>
+    </Card>
+  );
 }
 
 export default function DashboardPage() {
   const {
-    companies,
-    selectedCompany,
     selectedCompanyId,
     isLoading: isCompanyLoading,
     error: companyError,
@@ -85,23 +192,15 @@ export default function DashboardPage() {
     const totalBoqAmount = data?.boqItems.reduce((total, item) => total + Number(item.amount), 0) ?? 0;
     const totalQuotationValue =
       data?.quotations.reduce((total, quotation) => total + Number(quotation.total), 0) ?? 0;
-    const pendingPdfs = data?.quotations.filter((quotation) => !quotation.pdf_url).length ?? 0;
-    const quotedOrApproved =
-      data?.projects.filter((project) => ["quoted", "approved"].includes(project.status)).length ?? 0;
 
     return {
       totalBoqAmount,
       totalQuotationValue,
-      pendingPdfs,
-      quotedOrApproved,
     };
   }, [dashboardData]);
 
-  const statusSummary = useMemo(() => {
-    return projectStatuses.map((status) => ({
-      status,
-      count: dashboardData?.projects.filter((project) => project.status === status).length ?? 0,
-    }));
+  const clientById = useMemo(() => {
+    return new Map((dashboardData?.clients ?? []).map((client) => [client.id, client]));
   }, [dashboardData]);
 
   const recentProjects = useMemo(() => {
@@ -120,10 +219,6 @@ export default function DashboardPage() {
       .slice(0, 5);
   }, [dashboardData]);
 
-  const recentActivity = useMemo(() => {
-    return dashboardData ? buildRecentActivity(dashboardData) : [];
-  }, [dashboardData]);
-
   const isEmpty =
     dashboardData !== null &&
     dashboardData.clients.length === 0 &&
@@ -131,11 +226,11 @@ export default function DashboardPage() {
     dashboardData.quotations.length === 0;
 
   return (
-    <div className="space-y-6">
+    <div className="mq-page">
       <PageHeader
         eyebrow="Dashboard"
-        title="Interior estimation workspace"
-        description="Live company overview from clients, projects, rooms, measurements, BOQ, quotations, and PDFs."
+        title="Workspace Home"
+        description="A focused command center for clients, projects, BOQs, and quotations."
       />
 
       {companyError ? <ErrorState message={companyError} /> : null}
@@ -175,12 +270,7 @@ export default function DashboardPage() {
 
       {dashboardData ? (
         <>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <MetricCard
-              label="Company"
-              value={formatNumber(companies.length)}
-              hint="Active workspace"
-            />
+          <div className="grid auto-rows-fr gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <MetricCard
               label="Clients"
               value={formatNumber(dashboardData.clients.length)}
@@ -192,16 +282,6 @@ export default function DashboardPage() {
               hint="Active projects"
             />
             <MetricCard
-              label="Rooms"
-              value={formatNumber(dashboardData.rooms.length)}
-              hint="Total project rooms"
-            />
-            <MetricCard
-              label="Measurement Rows"
-              value={formatNumber(dashboardData.measurements.length)}
-              hint="Captured measurements"
-            />
-            <MetricCard
               label="Estimated Cost"
               value={formatMoney(dashboardSummary.totalBoqAmount)}
               hint="Total BOQ value"
@@ -211,122 +291,58 @@ export default function DashboardPage() {
               value={formatMoney(dashboardSummary.totalQuotationValue)}
               hint="Total quotation value"
             />
-            <MetricCard
-              label="PDFs Pending"
-              value={formatNumber(dashboardSummary.pendingPdfs)}
-              hint="Awaiting PDF generation"
-            />
           </div>
 
-          <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-            <Card>
-              <CardHeader className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                <div>
-                  <CardTitle>Recent Projects</CardTitle>
-                  <CardDescription>Recently updated projects</CardDescription>
-                </div>
-                <Button variant="outline" size="sm" asChild>
-                  <Link href="/projects">View projects</Link>
-                </Button>
-              </CardHeader>
-              <CardContent className="space-y-3">
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.55fr)]">
+            <div className="space-y-6">
+              <DashboardSection
+                title="Recent Projects"
+                description="Latest project workspaces updated by your team."
+                action={
+                  <Button variant="outline" size="sm" asChild>
+                    <Link href="/projects">View all</Link>
+                  </Button>
+                }
+              >
                 {recentProjects.length === 0 ? (
-                  <p className="text-sm text-slate-500">No projects available yet.</p>
+                  <DashboardEmptyCard message="No projects yet" />
                 ) : (
-                  recentProjects.map((project) => (
-                    <div
-                      key={project.id}
-                      className="flex flex-col gap-3 rounded-lg border bg-white p-4 md:flex-row md:items-center md:justify-between"
-                    >
-                      <div>
-                        <p className="font-medium text-slate-950">{project.name}</p>
-                        <p className="mt-1 text-sm text-slate-500">
-                          {project.project_type ?? "No type"} - Updated {formatDate(project.updated_at)}
-                        </p>
-                      </div>
-                      <StatusBadge status={project.status} />
-                    </div>
-                  ))
-                )}
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Project Pipeline</CardTitle>
-                <CardDescription>Projects grouped by current stage</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {statusSummary.map(({ status, count }) => (
-                  <div key={status} className="flex items-center justify-between rounded-lg border p-3">
-                    <StatusBadge status={status} />
-                    <span className="text-sm font-semibold text-slate-950">{formatNumber(count)}</span>
+                  <div className="grid gap-4 lg:grid-cols-2">
+                    {recentProjects.map((project) => (
+                      <RecentProjectCard
+                        key={project.id}
+                        project={project}
+                        client={clientById.get(project.client_id) ?? null}
+                      />
+                    ))}
                   </div>
-                ))}
-              </CardContent>
-            </Card>
-          </div>
+                )}
+              </DashboardSection>
 
-          <div className="grid gap-6 xl:grid-cols-[1fr_1fr]">
-            <Card>
-              <CardHeader className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                <div>
-                  <CardTitle>Recent Quotations</CardTitle>
-                  <CardDescription>Latest generated quotations</CardDescription>
-                </div>
-                <Button variant="outline" size="sm" asChild>
-                  <Link href="/quotations">View quotations</Link>
-                </Button>
-              </CardHeader>
-              <CardContent className="space-y-3">
+              <DashboardSection
+                title="Recent Quotations"
+                description="Latest commercial documents generated from BOQ."
+                action={
+                  <Button variant="outline" size="sm" asChild>
+                    <Link href="/quotations">View all</Link>
+                  </Button>
+                }
+              >
                 {recentQuotations.length === 0 ? (
-                  <p className="text-sm text-slate-500">No quotations generated yet.</p>
+                  <DashboardEmptyCard message="No quotations yet" />
                 ) : (
-                  recentQuotations.map((quotation) => (
-                    <div
-                      key={quotation.id}
-                      className="flex flex-col gap-3 rounded-lg border bg-white p-4 md:flex-row md:items-center md:justify-between"
-                    >
-                      <div>
-                        <p className="font-medium text-slate-950">{quotation.quotation_number}</p>
-                        <p className="mt-1 text-sm text-slate-500">
-                          {quotation.client?.name ?? "No client"} - {quotation.project?.name ?? "No project"}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <Badge className="capitalize">{quotation.status}</Badge>
-                        <p className="text-sm font-semibold text-slate-950">
-                          {formatMoney(quotation.total)}
-                        </p>
-                      </div>
-                    </div>
-                  ))
+                  <div className="grid gap-4 lg:grid-cols-2">
+                    {recentQuotations.map((quotation) => (
+                      <RecentQuotationCard key={quotation.id} quotation={quotation} />
+                    ))}
+                  </div>
                 )}
-              </CardContent>
-            </Card>
+              </DashboardSection>
+            </div>
 
-            <Card>
-              <CardHeader>
-                <CardTitle>Activity Feed</CardTitle>
-                <CardDescription>Latest updates across your workspace</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {recentActivity.length === 0 ? (
-                  <p className="text-sm text-slate-500">No activity available yet.</p>
-                ) : (
-                  recentActivity.map((activity) => (
-                    <div key={activity.id} className="flex gap-3 rounded-lg border bg-white p-4">
-                      <Badge className={activityTone(activity.type)}>{activity.type}</Badge>
-                      <div>
-                        <p className="text-sm font-semibold text-slate-950">{activity.label}</p>
-                        <p className="mt-1 text-sm text-slate-500">{activity.description}</p>
-                        <p className="mt-1 text-xs text-slate-400">{formatDate(activity.timestamp)}</p>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </CardContent>
-            </Card>
+            <div className="xl:sticky xl:top-24 xl:self-start">
+              <QuickActionCard />
+            </div>
           </div>
         </>
       ) : null}

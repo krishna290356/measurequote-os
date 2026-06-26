@@ -164,7 +164,7 @@ async def _quotation_pdf_context(
         for key, value in project_row.items()
         if not key.startswith("client_")
     }
-    lines = await _quotation_lines(session, company_id, quotation_id)
+    lines = await _quotation_pdf_lines(session, company_id, quotation_id)
     return company, project, client, quotation, lines
 
 
@@ -301,6 +301,43 @@ async def _quotation_lines(
             where company_id = :company_id
               and quotation_id = :quotation_id
             order by sort_order asc, created_at asc
+            """
+        ),
+        {"company_id": company_id, "quotation_id": quotation_id},
+    )
+    return [dict(row) for row in result.mappings().all()]
+
+
+async def _quotation_pdf_lines(
+    session: AsyncSession,
+    company_id: UUID,
+    quotation_id: UUID,
+) -> list[dict[str, Any]]:
+    result = await session.execute(
+        text(
+            """
+            select
+              ql.*,
+              r.id as room_id,
+              r.name as room_name,
+              coalesce(r.sort_order, 9999) as room_sort_order
+            from quotation_lines ql
+            left join boq_items bi
+              on bi.id = ql.boq_item_id
+             and bi.company_id = ql.company_id
+            left join measurement_rows mr
+              on mr.id = bi.source_measurement_row_id
+             and mr.company_id = ql.company_id
+            left join rooms r
+              on r.id = mr.room_id
+             and r.company_id = ql.company_id
+            where ql.company_id = :company_id
+              and ql.quotation_id = :quotation_id
+            order by
+              coalesce(r.sort_order, 9999) asc,
+              r.created_at asc nulls last,
+              ql.sort_order asc,
+              ql.created_at asc
             """
         ),
         {"company_id": company_id, "quotation_id": quotation_id},

@@ -5,9 +5,22 @@ import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 import { boqApi, type BoqItem } from "@/lib/boq-api";
-import { measurementApi, type MeasurementDeduction, type MeasurementRow } from "@/lib/measurement-api";
+import {
+  measurementApi,
+  type MeasurementDeduction,
+  type MeasurementPayload,
+  type MeasurementRow,
+} from "@/lib/measurement-api";
 import { masterDataApi, type Client, type Project, type Room } from "@/lib/master-data-api";
-import { quotationApi, type Quotation, type QuotationWithLines } from "@/lib/quotation-api";
+import {
+  deleteProjectDocumentFile,
+  downloadProjectDocumentFile,
+  projectDocumentsApi,
+  uploadProjectDocumentFile,
+  type ProjectDocument,
+  type ProjectDocumentType,
+} from "@/lib/project-documents";
+import { quotationApi, type Quotation, type QuotationUpdatePayload, type QuotationWithLines } from "@/lib/quotation-api";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/quotation-management";
 import { useCompany } from "@/components/company-provider";
 import type { DataTableColumn } from "@/components/data-table";
@@ -18,18 +31,20 @@ import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ActivityFeed } from "@/components/project-workspace/activity-feed";
 import { ProjectBoqTab } from "@/components/project-workspace/project-boq-tab";
+import { ProjectDocumentsTab } from "@/components/project-workspace/project-documents-tab";
 import { ProjectMeasurementsTab } from "@/components/project-workspace/project-measurements-tab";
 import { ProjectOverviewTab } from "@/components/project-workspace/project-overview-tab";
 import { ProjectQuotationsTab } from "@/components/project-workspace/project-quotations-tab";
 import { ProjectRoomsTab } from "@/components/project-workspace/project-rooms-tab";
-import { ProjectTimelineTab } from "@/components/project-workspace/project-timeline-tab";
 import { ProjectWorkspaceHeader } from "@/components/project-workspace/project-workspace-header";
 import { ProjectWorkspaceModals } from "@/components/project-workspace/project-workspace-modals";
 import { SummaryCard } from "@/components/project-workspace/project-workspace-summary";
 import { ProjectWorkspaceTabs } from "@/components/project-workspace/project-workspace-tabs";
-import type { ActivityItem, WorkspaceTab } from "@/components/project-workspace/project-workspace-types";
+import type {
+  BulkMeasurementCreateResult,
+  WorkspaceTab,
+} from "@/components/project-workspace/project-workspace-types";
 import {
   measurementTemplateToPayload,
   type MeasurementTemplate,
@@ -42,8 +57,10 @@ import {
   buildMeasurementPayload,
   buildQuotationPayload,
   buildRoomPayload,
+  formatMeasurementClipboardText,
   formatLabel,
   latestByDate,
+  measurementRowToPayload,
   shortDate,
 } from "@/components/project-workspace/project-workspace-utils";
 
@@ -58,6 +75,7 @@ export function ProjectWorkspace() {
   const [measurements, setMeasurements] = useState<MeasurementRow[]>([]);
   const [boqItems, setBoqItems] = useState<BoqItem[]>([]);
   const [quotations, setQuotations] = useState<Quotation[]>([]);
+  const [documents, setDocuments] = useState<ProjectDocument[]>([]);
   const [quotationDetail, setQuotationDetail] = useState<QuotationWithLines | null>(null);
   const [selectedRoomId, setSelectedRoomId] = useState("");
   const [selectedMeasurementId, setSelectedMeasurementId] = useState("");
@@ -71,6 +89,7 @@ export function ProjectWorkspace() {
   const [roomModalMode, setRoomModalMode] = useState<"create" | "edit" | null>(null);
   const [editingRoom, setEditingRoom] = useState<Room | null>(null);
   const [measurementModalMode, setMeasurementModalMode] = useState<"create" | "edit" | null>(null);
+  const [isBulkMeasurementModalOpen, setIsBulkMeasurementModalOpen] = useState(false);
   const [deductionModalMode, setDeductionModalMode] = useState<"create" | "edit" | null>(null);
   const [editingDeduction, setEditingDeduction] = useState<MeasurementDeduction | null>(null);
   const [editingBoqItem, setEditingBoqItem] = useState<BoqItem | null>(null);
@@ -78,6 +97,15 @@ export function ProjectWorkspace() {
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false);
   const [templateTargetRoom, setTemplateTargetRoom] = useState<Room | null>(null);
   const [isTemplateSubmitting, setIsTemplateSubmitting] = useState(false);
+  const [measurementSearch, setMeasurementSearch] = useState("");
+  const [measurementRoomFilter, setMeasurementRoomFilter] = useState("all");
+  const [measurementCategoryFilter, setMeasurementCategoryFilter] = useState("all");
+  const [measurementCalculationFilter, setMeasurementCalculationFilter] = useState("all");
+  const [selectedMeasurementIds, setSelectedMeasurementIds] = useState<string[]>([]);
+  const [isBulkMeasurementBusy, setIsBulkMeasurementBusy] = useState(false);
+  const [isBulkMeasurementCreateSubmitting, setIsBulkMeasurementCreateSubmitting] = useState(false);
+  const [isDocumentUploading, setIsDocumentUploading] = useState(false);
+  const [documentUploadProgress, setDocumentUploadProgress] = useState(0);
 
   const selectedMeasurement = useMemo(
     () => measurements.find((measurement) => measurement.id === selectedMeasurementId) ?? null,
@@ -85,6 +113,10 @@ export function ProjectWorkspace() {
   );
   const latestQuotation = useMemo(() => latestByDate(quotations), [quotations]);
   const roomNameById = useMemo(() => new Map(rooms.map((room) => [room.id, room.name])), [rooms]);
+  const measurementCategories = useMemo(
+    () => [...new Set(measurements.map((measurement) => measurement.category).filter(Boolean) as string[])].sort(),
+    [measurements],
+  );
 
   const totals = useMemo(() => {
     const boqAmount = boqItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
@@ -100,50 +132,34 @@ export function ProjectWorkspace() {
     { label: "Approved/Completed", active: project?.status === "approved" || project?.status === "completed" },
   ];
 
-  const activityFeed = useMemo<ActivityItem[]>(() => {
-    const activities: ActivityItem[] = [];
-    if (project) {
-      activities.push({ id: `project-created-${project.id}`, label: "Project created", description: project.name, at: project.created_at, tone: "slate" });
-      activities.push({ id: `project-updated-${project.id}`, label: "Project updated", description: project.status, at: project.updated_at, tone: "blue" });
-    }
-    rooms.forEach((room) => activities.push({ id: `room-${room.id}`, label: "Room updated", description: room.name, at: room.updated_at, tone: "slate" }));
-    measurements.forEach((measurement) => activities.push({
-      id: `measurement-${measurement.id}`,
-      label: "Measurement updated",
-      description: `${measurement.item_name} - ${measurement.final_quantity} ${measurement.output_unit}`,
-      at: measurement.updated_at,
-      tone: "blue",
-    }));
-    boqItems.forEach((item) => activities.push({
-      id: `boq-${item.id}`,
-      label: "BOQ updated",
-      description: `${item.description} - ${formatMoney(item.amount)}`,
-      at: item.updated_at,
-      tone: "amber",
-    }));
-    quotations.forEach((quotation) => {
-      activities.push({
-        id: `quotation-${quotation.id}`,
-        label: "Quotation updated",
-        description: `${quotation.quotation_number} - ${formatMoney(quotation.total)}`,
-        at: quotation.updated_at,
-        tone: "emerald",
-      });
-      if (quotation.pdf_generated_at) {
-        activities.push({ id: `pdf-${quotation.id}`, label: "PDF generated", description: quotation.quotation_number, at: quotation.pdf_generated_at, tone: "emerald" });
-      }
-    });
-    return activities.sort((first, second) => new Date(second.at).getTime() - new Date(first.at).getTime());
-  }, [boqItems, measurements, project, quotations, rooms]);
+  const filteredMeasurements = useMemo(() => {
+    const normalizedSearch = measurementSearch.trim().toLowerCase();
 
-  const nextAction = useMemo(() => {
-    if (rooms.length === 0) return "Add the first room to start measurement capture.";
-    if (measurements.length === 0) return "Add measurement rows for the project rooms.";
-    if (boqItems.length === 0) return "Generate BOQ from captured measurements.";
-    if (quotations.length === 0) return "Generate the first quotation from BOQ.";
-    if (!latestQuotation?.pdf_url) return "Generate the client-ready quotation PDF.";
-    return "Review project status and move toward approval or completion.";
-  }, [boqItems.length, latestQuotation?.pdf_url, measurements.length, quotations.length, rooms.length]);
+    return measurements.filter((measurement) => {
+      const roomName = roomNameById.get(measurement.room_id) ?? "";
+      const searchableText = [
+        measurement.item_name,
+        measurement.category ?? "",
+        roomName,
+      ].join(" ").toLowerCase();
+
+      const matchesSearch = normalizedSearch.length === 0 || searchableText.includes(normalizedSearch);
+      const matchesRoom = measurementRoomFilter === "all" || measurement.room_id === measurementRoomFilter;
+      const matchesCategory =
+        measurementCategoryFilter === "all" || (measurement.category ?? "") === measurementCategoryFilter;
+      const matchesCalculation =
+        measurementCalculationFilter === "all" || measurement.calculation_type === measurementCalculationFilter;
+
+      return matchesSearch && matchesRoom && matchesCategory && matchesCalculation;
+    });
+  }, [
+    measurementCalculationFilter,
+    measurementCategoryFilter,
+    measurementRoomFilter,
+    measurementSearch,
+    measurements,
+    roomNameById,
+  ]);
 
   async function loadWorkspace() {
     if (!selectedCompanyId || !projectId) return;
@@ -163,15 +179,17 @@ export function ProjectWorkspace() {
         setMeasurements([]);
         setBoqItems([]);
         setQuotations([]);
+        setDocuments([]);
         setError("Project was not found in the selected company.");
         return;
       }
 
-      const [nextRooms, nextMeasurements, nextBoqItems, nextQuotations] = await Promise.all([
+      const [nextRooms, nextMeasurements, nextBoqItems, nextQuotations, nextDocuments] = await Promise.all([
         masterDataApi.rooms.list(selectedCompanyId, projectId),
         measurementApi.rows.list(selectedCompanyId, projectId),
         boqApi.list(selectedCompanyId, projectId),
         quotationApi.list(selectedCompanyId, projectId),
+        projectDocumentsApi.list(selectedCompanyId, projectId),
       ]);
 
       setProject(nextProject);
@@ -180,6 +198,7 @@ export function ProjectWorkspace() {
       setMeasurements(nextMeasurements);
       setBoqItems(nextBoqItems);
       setQuotations([...nextQuotations].sort((first, second) => new Date(second.created_at).getTime() - new Date(first.created_at).getTime()));
+      setDocuments(nextDocuments);
       setSelectedRoomId((current) => (nextRooms.some((room) => room.id === current) ? current : nextRooms[0]?.id ?? ""));
       setSelectedMeasurementId((current) =>
         nextMeasurements.some((measurement) => measurement.id === current) ? current : nextMeasurements[0]?.id ?? "",
@@ -229,6 +248,12 @@ export function ProjectWorkspace() {
   useEffect(() => {
     void loadMeasurementDetails();
   }, [selectedCompanyId, projectId, selectedMeasurementId]);
+
+  useEffect(() => {
+    setSelectedMeasurementIds((current) =>
+      current.filter((measurementId) => measurements.some((measurement) => measurement.id === measurementId)),
+    );
+  }, [measurements]);
 
   useEffect(() => {
     if (!quotationDetail && latestQuotation) {
@@ -296,6 +321,106 @@ export function ProjectWorkspace() {
     if (!selectedCompanyId || !quotation) return;
     await runAction("open-pdf", async () => {
       await quotationApi.openPdf(selectedCompanyId, projectId, quotation.id);
+    });
+  }
+
+  async function updateQuotation(quotation: Quotation, payload: QuotationUpdatePayload) {
+    if (!selectedCompanyId) return;
+    await runAction("update-quotation", async () => {
+      const updated = await quotationApi.update(selectedCompanyId, quotation.id, payload);
+      setSuccessMessage(`Updated quotation ${updated.quotation_number}.`);
+      await loadWorkspace();
+      await loadQuotationDetail(quotation.id);
+    });
+  }
+
+  async function duplicateQuotation(quotation: Quotation) {
+    if (!selectedCompanyId) return;
+    await runAction("duplicate-quotation", async () => {
+      const duplicate = await quotationApi.generate(selectedCompanyId, projectId, {
+        discount_amount: quotation.discount_amount,
+        tax_percent: quotation.tax_percent,
+        terms: quotation.terms,
+        notes: quotation.notes,
+      });
+      setQuotationDetail(duplicate);
+      setSuccessMessage(`Duplicated as ${duplicate.quotation_number} version ${duplicate.version}.`);
+      await loadWorkspace();
+    });
+  }
+
+  async function deleteQuotation(quotation: Quotation) {
+    if (!selectedCompanyId || !window.confirm(`Delete ${quotation.quotation_number} version ${quotation.version}? Draft quotations only can be deleted.`)) return;
+    await runAction("delete-quotation", async () => {
+      await quotationApi.delete(selectedCompanyId, quotation.id);
+      setSuccessMessage(`Deleted quotation ${quotation.quotation_number}.`);
+      if (quotationDetail?.id === quotation.id) {
+        setQuotationDetail(null);
+      }
+      await loadWorkspace();
+    });
+  }
+
+  async function uploadProjectDocument(
+    file: File,
+    documentType: ProjectDocumentType,
+    notes: string | null,
+    _onProgress: (progress: number) => void,
+  ) {
+    if (!selectedCompanyId) return;
+
+    setIsDocumentUploading(true);
+    setDocumentUploadProgress(0);
+    setError(null);
+    setSuccessMessage(null);
+    let storagePath: string | null = null;
+
+    try {
+      storagePath = await uploadProjectDocumentFile({
+        companyId: selectedCompanyId,
+        projectId,
+        file,
+        onProgress: setDocumentUploadProgress,
+      });
+      const document = await projectDocumentsApi.create(selectedCompanyId, projectId, {
+        document_name: file.name,
+        document_type: documentType,
+        storage_path: storagePath,
+        file_size: file.size,
+        mime_type: file.type || "application/octet-stream",
+        notes,
+      });
+      setSuccessMessage(`Uploaded ${document.document_name}.`);
+      await loadWorkspace();
+    } catch (caughtError) {
+      if (storagePath) {
+        await deleteProjectDocumentFile(storagePath).catch(() => undefined);
+      }
+      setError(caughtError instanceof Error ? caughtError.message : "Unable to upload project document.");
+      throw caughtError;
+    } finally {
+      setIsDocumentUploading(false);
+      setDocumentUploadProgress(0);
+    }
+  }
+
+  async function downloadProjectDocument(document: ProjectDocument) {
+    setError(null);
+    try {
+      await downloadProjectDocumentFile(document);
+    } catch (caughtError) {
+      setError(caughtError instanceof Error ? caughtError.message : "Unable to download project document.");
+    }
+  }
+
+  async function deleteProjectDocument(document: ProjectDocument) {
+    if (!selectedCompanyId || !window.confirm(`Delete ${document.document_name}?`)) return;
+
+    await runAction("delete-document", async () => {
+      await deleteProjectDocumentFile(document.storage_path);
+      await projectDocumentsApi.delete(selectedCompanyId, projectId, document.id);
+      setSuccessMessage(`Deleted ${document.document_name}.`);
+      await loadWorkspace();
     });
   }
 
@@ -421,6 +546,57 @@ export function ProjectWorkspace() {
     }
   }
 
+  async function createBulkMeasurements(
+    roomId: string,
+    payloads: MeasurementPayload[],
+  ): Promise<BulkMeasurementCreateResult> {
+    if (!selectedCompanyId || payloads.length === 0) {
+      return { createdCount: 0, failedRows: [] };
+    }
+
+    setIsBulkMeasurementCreateSubmitting(true);
+    setError(null);
+    setSuccessMessage(null);
+    const failedRows: string[] = [];
+    let createdCount = 0;
+    let latestCreatedMeasurement: MeasurementRow | null = null;
+
+    try {
+      for (const payload of payloads) {
+        try {
+          latestCreatedMeasurement = await measurementApi.rows.create(
+            selectedCompanyId,
+            projectId,
+            roomId,
+            payload,
+          );
+          createdCount += 1;
+        } catch (caughtError) {
+          const message = caughtError instanceof Error ? caughtError.message : "Unknown error";
+          failedRows.push(`${payload.item_name}: ${message}`);
+        }
+      }
+
+      setSelectedRoomId(roomId);
+      if (latestCreatedMeasurement) {
+        setSelectedMeasurementId(latestCreatedMeasurement.id);
+      }
+      await loadWorkspace();
+
+      if (failedRows.length > 0) {
+        setError(
+          `Created ${createdCount} measurement row${createdCount === 1 ? "" : "s"}, but ${failedRows.length} failed. ${failedRows.join(" | ")}`,
+        );
+      } else {
+        setSuccessMessage(`Created ${createdCount} measurement row${createdCount === 1 ? "" : "s"}.`);
+      }
+
+      return { createdCount, failedRows };
+    } finally {
+      setIsBulkMeasurementCreateSubmitting(false);
+    }
+  }
+
   async function deleteMeasurement(measurement: MeasurementRow) {
     if (!selectedCompanyId || !window.confirm(`Delete ${measurement.item_name}?`)) return;
     await runAction("delete-measurement", async () => {
@@ -428,6 +604,126 @@ export function ProjectWorkspace() {
       setDeductions([]);
       await loadWorkspace();
     });
+  }
+
+  async function duplicateMeasurement(measurement: MeasurementRow) {
+    if (!selectedCompanyId) return;
+
+    await runAction("duplicate-measurement", async () => {
+      const copied = await measurementApi.rows.create(
+        selectedCompanyId,
+        projectId,
+        measurement.room_id,
+        measurementRowToPayload(measurement),
+      );
+      setSelectedMeasurementId(copied.id);
+      setSuccessMessage(`Duplicated ${measurement.item_name}.`);
+      await loadWorkspace();
+    });
+  }
+
+  async function copyMeasurementValues(measurement: MeasurementRow) {
+    const roomName = roomNameById.get(measurement.room_id) ?? "Room";
+    const text = formatMeasurementClipboardText(measurement, roomName);
+
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error("Clipboard access is unavailable in this browser.");
+      }
+      await navigator.clipboard.writeText(text);
+      setError(null);
+      setSuccessMessage("Copied measurement values.");
+    } catch (caughtError) {
+      setSuccessMessage(null);
+      setError(caughtError instanceof Error ? caughtError.message : "Unable to copy measurement values.");
+    }
+  }
+
+  function toggleMeasurementSelection(measurementId: string, isSelected: boolean) {
+    setSelectedMeasurementIds((current) =>
+      isSelected
+        ? [...new Set([...current, measurementId])]
+        : current.filter((currentId) => currentId !== measurementId),
+    );
+  }
+
+  function selectVisibleMeasurements() {
+    setSelectedMeasurementIds((current) => [
+      ...new Set([...current, ...filteredMeasurements.map((measurement) => measurement.id)]),
+    ]);
+  }
+
+  async function bulkDuplicateMeasurements() {
+    if (!selectedCompanyId || selectedMeasurementIds.length === 0) return;
+
+    setIsBulkMeasurementBusy(true);
+    setError(null);
+    setSuccessMessage(null);
+    const selectedRows = measurements.filter((measurement) => selectedMeasurementIds.includes(measurement.id));
+    const failedRows: string[] = [];
+    let createdCount = 0;
+
+    try {
+      for (const measurement of selectedRows) {
+        try {
+          await measurementApi.rows.create(
+            selectedCompanyId,
+            projectId,
+            measurement.room_id,
+            measurementRowToPayload(measurement),
+          );
+          createdCount += 1;
+        } catch (caughtError) {
+          const message = caughtError instanceof Error ? caughtError.message : "Unknown error";
+          failedRows.push(`${measurement.item_name}: ${message}`);
+        }
+      }
+
+      setSelectedMeasurementIds([]);
+      await loadWorkspace();
+      if (failedRows.length > 0) {
+        setError(`Duplicated ${createdCount} row${createdCount === 1 ? "" : "s"}, but ${failedRows.length} failed. ${failedRows.join(" | ")}`);
+      } else {
+        setSuccessMessage(`Duplicated ${createdCount} measurement row${createdCount === 1 ? "" : "s"}.`);
+      }
+    } finally {
+      setIsBulkMeasurementBusy(false);
+    }
+  }
+
+  async function bulkDeleteMeasurements() {
+    if (!selectedCompanyId || selectedMeasurementIds.length === 0) return;
+    const selectedRows = measurements.filter((measurement) => selectedMeasurementIds.includes(measurement.id));
+    if (!window.confirm(`Delete ${selectedRows.length} selected measurement row${selectedRows.length === 1 ? "" : "s"}?`)) return;
+
+    setIsBulkMeasurementBusy(true);
+    setError(null);
+    setSuccessMessage(null);
+    const failedRows: string[] = [];
+    let deletedCount = 0;
+
+    try {
+      for (const measurement of selectedRows) {
+        try {
+          await measurementApi.rows.delete(selectedCompanyId, projectId, measurement.id);
+          deletedCount += 1;
+        } catch (caughtError) {
+          const message = caughtError instanceof Error ? caughtError.message : "Unknown error";
+          failedRows.push(`${measurement.item_name}: ${message}`);
+        }
+      }
+
+      setSelectedMeasurementIds([]);
+      setDeductions([]);
+      await loadWorkspace();
+      if (failedRows.length > 0) {
+        setError(`Deleted ${deletedCount} row${deletedCount === 1 ? "" : "s"}, but ${failedRows.length} failed. ${failedRows.join(" | ")}`);
+      } else {
+        setSuccessMessage(`Deleted ${deletedCount} measurement row${deletedCount === 1 ? "" : "s"}.`);
+      }
+    } finally {
+      setIsBulkMeasurementBusy(false);
+    }
   }
 
   async function handleDeductionSubmit(event: FormEvent<HTMLFormElement>) {
@@ -497,22 +793,32 @@ export function ProjectWorkspace() {
     });
   }
 
-  function continueWorkflow() {
-    if (rooms.length === 0) {
-      setActiveTab("rooms");
-      setRoomModalMode("create");
-    } else if (measurements.length === 0) {
-      setActiveTab("measurements");
-      setMeasurementModalMode("create");
-    } else if (boqItems.length === 0) {
-      void generateBoq();
-    } else if (quotations.length === 0) {
-      setIsQuotationModalOpen(true);
-    } else if (!latestQuotation?.pdf_url) {
-      void generatePdf(latestQuotation);
-    } else {
-      setActiveTab("timeline");
-    }
+  async function applyRateToBoqItems(items: BoqItem[], rate: string, scopeLabel: string) {
+    if (!selectedCompanyId || items.length === 0) return;
+
+    await runAction("apply-boq-rate", async () => {
+      const failedRows: string[] = [];
+      let updatedCount = 0;
+
+      for (const item of items) {
+        try {
+          await boqApi.update(selectedCompanyId, projectId, item.id, { rate });
+          updatedCount += 1;
+        } catch (caughtError) {
+          const message = caughtError instanceof Error ? caughtError.message : "Unknown error";
+          failedRows.push(`${item.description}: ${message}`);
+        }
+      }
+
+      await loadWorkspace();
+      if (failedRows.length > 0) {
+        setError(
+          `Applied rate to ${updatedCount} BOQ item${updatedCount === 1 ? "" : "s"} in ${scopeLabel}, but ${failedRows.length} failed. ${failedRows.join(" | ")}`,
+        );
+      } else {
+        setSuccessMessage(`Applied rate to ${updatedCount} BOQ item${updatedCount === 1 ? "" : "s"} in ${scopeLabel}.`);
+      }
+    });
   }
 
   const roomColumns: DataTableColumn<Room>[] = [
@@ -534,6 +840,19 @@ export function ProjectWorkspace() {
 
   const measurementColumns: DataTableColumn<MeasurementRow>[] = [
     {
+      header: "",
+      className: "w-10",
+      cell: (measurement) => (
+        <input
+          type="checkbox"
+          aria-label={`Select ${measurement.item_name}`}
+          checked={selectedMeasurementIds.includes(measurement.id)}
+          onChange={(event) => toggleMeasurementSelection(measurement.id, event.target.checked)}
+          className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+        />
+      ),
+    },
+    {
       header: "Item",
       cell: (measurement) => (
         <button type="button" className="text-left" onClick={() => setSelectedMeasurementId(measurement.id)}>
@@ -550,8 +869,10 @@ export function ProjectWorkspace() {
       header: "Actions",
       className: "text-right",
       cell: (measurement) => (
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button size="sm" variant="outline" onClick={() => { setSelectedMeasurementId(measurement.id); setMeasurementModalMode("edit"); }}>Edit</Button>
+          <Button size="sm" variant="ghost" onClick={() => void duplicateMeasurement(measurement)}>Duplicate</Button>
+          <Button size="sm" variant="ghost" onClick={() => void copyMeasurementValues(measurement)}>Copy values</Button>
           <Button size="sm" variant="ghost" onClick={() => void deleteMeasurement(measurement)}>Delete</Button>
         </div>
       ),
@@ -632,13 +953,9 @@ export function ProjectWorkspace() {
         </Card>
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
-        <SummaryCard label="Total rooms" value={String(rooms.length)} hint="Rooms in this project" />
-        <SummaryCard label="Measurement rows" value={String(measurements.length)} hint="Captured measurement lines" />
-        <SummaryCard label="BOQ value" value={formatMoney(totals.boqAmount)} hint={`${boqItems.length} BOQ lines`} />
-        <SummaryCard label="Quotation value" value={formatMoney(totals.quotationValue)} hint={`${quotations.length} quotation versions`} />
-        <SummaryCard label="Latest quotation" value={latestQuotation?.quotation_number ?? "-"} hint={latestQuotation ? `Version ${latestQuotation.version}` : "Not generated"} />
-        <SummaryCard label="PDF status" value={latestQuotation?.pdf_url ? "Ready" : "Pending"} hint={latestQuotation?.pdf_generated_at ? shortDate(latestQuotation.pdf_generated_at) : "Awaiting generation"} />
+      <div className="grid gap-4 md:grid-cols-2">
+        <SummaryCard label="BOQ Value" value={formatMoney(totals.boqAmount)} hint={`${boqItems.length} BOQ lines`} size="large" />
+        <SummaryCard label="Quotation Value" value={formatMoney(totals.quotationValue)} hint={`${quotations.length} quotation versions`} size="large" />
       </div>
 
       <ProjectWorkspaceTabs activeTab={activeTab} onTabChange={setActiveTab} />
@@ -646,18 +963,9 @@ export function ProjectWorkspace() {
       {activeTab === "overview" ? (
         <ProjectOverviewTab
           project={project}
-          client={client}
-          rooms={rooms}
-          measurements={measurements}
-          boqItems={boqItems}
-          quotations={quotations}
-          latestQuotation={latestQuotation}
-          workflowSteps={workflowSteps}
-          activityFeed={activityFeed}
-          nextAction={nextAction}
-          onContinue={continueWorkflow}
-          onGenerateQuotation={() => setIsQuotationModalOpen(true)}
-          onOpenPdf={(quotation) => void openPdf(quotation)}
+          boqAmount={totals.boqAmount}
+          quotationValue={totals.quotationValue}
+          onTabChange={setActiveTab}
         />
       ) : null}
 
@@ -681,13 +989,36 @@ export function ProjectWorkspace() {
             setSelectedRoomId(roomId);
             setSelectedMeasurementId(measurements.find((measurement) => measurement.room_id === roomId)?.id ?? "");
           }}
-          measurements={selectedRoomId ? measurements.filter((measurement) => measurement.room_id === selectedRoomId) : measurements}
+          roomFilter={measurementRoomFilter}
+          onRoomFilterChange={(roomId) => {
+            setMeasurementRoomFilter(roomId);
+            if (roomId !== "all") {
+              setSelectedRoomId(roomId);
+              setSelectedMeasurementId(measurements.find((measurement) => measurement.room_id === roomId)?.id ?? "");
+            }
+          }}
+          search={measurementSearch}
+          onSearchChange={setMeasurementSearch}
+          categoryFilter={measurementCategoryFilter}
+          onCategoryFilterChange={setMeasurementCategoryFilter}
+          calculationFilter={measurementCalculationFilter}
+          onCalculationFilterChange={setMeasurementCalculationFilter}
+          categories={measurementCategories}
+          measurements={filteredMeasurements}
           allMeasurementCount={measurements.length}
+          selectedMeasurementCount={selectedMeasurementIds.length}
+          allVisibleSelected={filteredMeasurements.length > 0 && filteredMeasurements.every((measurement) => selectedMeasurementIds.includes(measurement.id))}
+          isBulkBusy={isBulkMeasurementBusy}
           columns={measurementColumns}
           selectedMeasurement={selectedMeasurement}
           deductions={deductions}
           isLoadingDetails={isLoadingDetails}
+          onSelectVisible={selectVisibleMeasurements}
+          onClearSelection={() => setSelectedMeasurementIds([])}
+          onBulkDuplicate={() => void bulkDuplicateMeasurements()}
+          onBulkDelete={() => void bulkDeleteMeasurements()}
           onCreate={() => setMeasurementModalMode("create")}
+          onCreateMultiple={() => setIsBulkMeasurementModalOpen(true)}
           onCreateTemplateRows={() => {
             const selectedRoom = rooms.find((room) => room.id === selectedRoomId) ?? null;
             setTemplateTargetRoom(selectedRoom);
@@ -703,9 +1034,13 @@ export function ProjectWorkspace() {
         <ProjectBoqTab
           boqItems={boqItems}
           boqAmount={totals.boqAmount}
+          rooms={rooms}
+          measurements={measurements}
           columns={boqColumns}
           isGenerating={busyAction === "generate-boq"}
+          isApplyingRate={busyAction === "apply-boq-rate"}
           onGenerate={generateBoq}
+          onApplyRate={applyRateToBoqItems}
           onGenerateQuotation={() => setIsQuotationModalOpen(true)}
         />
       ) : null}
@@ -714,16 +1049,27 @@ export function ProjectWorkspace() {
         <ProjectQuotationsTab
           quotations={quotations}
           quotationDetail={quotationDetail}
-          columns={quotationColumns}
           isLoadingDetails={isLoadingDetails}
           onGenerate={() => setIsQuotationModalOpen(true)}
-          onGeneratePdf={() => void generatePdf(quotationDetail ?? latestQuotation)}
-          onOpenPdf={() => void openPdf(quotationDetail ?? latestQuotation)}
+          onSelectQuotation={(quotation) => void loadQuotationDetail(quotation.id)}
+          onUpdateQuotation={(quotation, payload) => void updateQuotation(quotation, payload)}
+          onDuplicateQuotation={(quotation) => void duplicateQuotation(quotation)}
+          onGeneratePdf={(quotation) => void generatePdf(quotation)}
+          onOpenPdf={(quotation) => void openPdf(quotation)}
+          onDeleteQuotation={(quotation) => void deleteQuotation(quotation)}
         />
       ) : null}
 
-      {activeTab === "timeline" ? (
-        <ProjectTimelineTab activityFeed={activityFeed} onRefresh={loadWorkspace} />
+      {activeTab === "documents" ? (
+        <ProjectDocumentsTab
+          documents={documents}
+          isLoading={isLoading}
+          isUploading={isDocumentUploading}
+          uploadProgress={documentUploadProgress}
+          onUpload={uploadProjectDocument}
+          onDownload={downloadProjectDocument}
+          onDelete={deleteProjectDocument}
+        />
       ) : null}
 
       <ProjectWorkspaceModals
@@ -731,14 +1077,19 @@ export function ProjectWorkspace() {
         measurementModalMode={measurementModalMode}
         deductionModalMode={deductionModalMode}
         isQuotationModalOpen={isQuotationModalOpen}
+        isBulkMeasurementModalOpen={isBulkMeasurementModalOpen}
         isTemplateModalOpen={isTemplateModalOpen}
         templateTargetRoom={templateTargetRoom}
+        project={project}
+        rooms={rooms}
+        selectedRoomId={selectedRoomId}
         editingRoom={editingRoom}
         editingDeduction={editingDeduction}
         editingBoqItem={editingBoqItem}
         selectedMeasurement={selectedMeasurement}
         isSubmitting={isSubmitting}
         isTemplateSubmitting={isTemplateSubmitting}
+        isBulkMeasurementSubmitting={isBulkMeasurementCreateSubmitting}
         isGeneratingQuotation={busyAction === "generate-quotation"}
         onRoomClose={() => { setRoomModalMode(null); setEditingRoom(null); }}
         onMeasurementClose={() => setMeasurementModalMode(null)}
@@ -746,6 +1097,7 @@ export function ProjectWorkspace() {
         onBoqClose={() => setEditingBoqItem(null)}
         onQuotationClose={() => setIsQuotationModalOpen(false)}
         onTemplateClose={() => { setIsTemplateModalOpen(false); setTemplateTargetRoom(null); }}
+        onBulkMeasurementClose={() => setIsBulkMeasurementModalOpen(false)}
         onRoomSubmit={handleRoomSubmit}
         onMeasurementSubmit={handleMeasurementSubmit}
         onDeductionSubmit={handleDeductionSubmit}
@@ -753,6 +1105,7 @@ export function ProjectWorkspace() {
         onQuotationSubmit={generateQuotation}
         onCreateRoomFromTemplate={createRoomFromTemplate}
         onCreateMeasurementTemplates={createMeasurementTemplates}
+        onCreateBulkMeasurements={createBulkMeasurements}
       />
     </div>
   );

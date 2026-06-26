@@ -55,7 +55,12 @@ NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
 ```
 
-Create a public Supabase Storage bucket named `company-assets` for company logo uploads. Do not expose the Supabase service role key in frontend environment variables.
+Create Supabase Storage buckets:
+
+- `company-assets`: public bucket for company logo uploads.
+- `project-documents`: private bucket for project files, using object paths in the format `company-id/project-id/filename`.
+
+Do not expose the Supabase service role key in frontend environment variables.
 
 Current frontend scope:
 
@@ -68,6 +73,7 @@ Current frontend scope:
 - Live API wiring for BOQ generation, BOQ item editing, and BOQ totals
 - Live API wiring for quotation generation, quotation header updates, quotation lines, and PDF actions
 - Company logo upload to Supabase Storage with PDF logo rendering
+- Project Workspace document center with private Supabase Storage uploads, previews, downloads, and deletes
 - Demo data remains on dashboard until later phases
 
 ## Backend Setup Plan
@@ -112,6 +118,7 @@ The backend foundation now includes:
 - BOQ generation and BOQ item CRUD
 - Quotation generation and quotation line CRUD
 - Local quotation PDF generation and download
+- Project document metadata CRUD
 
 Development seed data:
 
