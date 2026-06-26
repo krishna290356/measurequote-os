@@ -28,3 +28,5 @@ Thumbs.db
 .idea/
 .vscode/
 
+generated_pdfs/
+apps/api/generated_pdfs/
