@@ -2,9 +2,9 @@
   "$schema": "https://railway.com/railway.schema.json",
   "build": {
     "builder": "NIXPACKS",
-    "buildCommand": "cd apps/api && pip install ."
+    "buildCommand": "pip install ."
   },
   "deploy": {
-    "startCommand": "cd apps/api && python -m uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"
+    "startCommand": "python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT"
   }
 }
