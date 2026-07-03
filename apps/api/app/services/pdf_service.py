@@ -1,6 +1,7 @@
 from datetime import date, datetime
 from decimal import Decimal, ROUND_HALF_UP
 from html import escape
+import os
 from pathlib import Path
 import re
 from tempfile import NamedTemporaryFile
@@ -15,6 +16,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.pdfgen import canvas as pdf_canvas
 from reportlab.platypus import (
     Image,
     KeepTogether,
@@ -28,6 +30,7 @@ from reportlab.platypus import (
 API_ROOT = Path(__file__).resolve().parents[2]
 GENERATED_PDF_DIR = API_ROOT / "generated_pdfs"
 PDF_URL_PREFIX = "generated_pdfs"
+COMPANY_ASSETS_BUCKET = "company-assets"
 ACCENT_COLOR = colors.HexColor("#B78A55")
 INK_COLOR = colors.HexColor("#111827")
 MUTED_COLOR = colors.HexColor("#64748B")
@@ -101,6 +104,10 @@ def _paragraph_text(value: Any, fallback: str = "-") -> str:
     return escape(_upper_text(value, fallback)).replace("\n", "<br/>")
 
 
+def _paragraph_value_text(value: Any, fallback: str = "-") -> str:
+    return escape(_text(value, fallback)).replace("\n", "<br/>")
+
+
 def _date_text(value: Any) -> str:
     if isinstance(value, datetime | date):
         return value.strftime("%d %b %Y").upper()
@@ -169,6 +176,15 @@ def _build_styles() -> tuple[dict[str, ParagraphStyle], str, str]:
             fontSize=8,
             leading=11,
             textColor=MUTED_COLOR,
+        ),
+        "ContactIcon": ParagraphStyle(
+            name="ContactIcon",
+            parent=sample_styles["Normal"],
+            fontName="Helvetica-Bold",
+            fontSize=6.5,
+            leading=9,
+            textColor=ACCENT_COLOR,
+            alignment=TA_CENTER,
         ),
         "SectionLabel": ParagraphStyle(
             name="SectionLabel",
@@ -315,6 +331,58 @@ def _field(
     return Paragraph(field_text, styles["Body"])
 
 
+def _company_details_table(
+    *,
+    address: str,
+    phone: str,
+    email: str,
+    website: str,
+    gst_number: str,
+    styles: dict[str, ParagraphStyle],
+) -> Table | Spacer:
+    rows: list[list[Any]] = []
+    if address:
+        rows.append(
+            [
+                Paragraph("ADDRESS", styles["ContactIcon"]),
+                Paragraph(_paragraph_value_text(address, ""), styles["Muted"]),
+            ]
+        )
+    for label, value in (("TEL", phone), ("MAIL", email), ("WEB", website)):
+        if value:
+            rows.append(
+                [
+                    Paragraph(label, styles["ContactIcon"]),
+                    Paragraph(_paragraph_value_text(value, ""), styles["Muted"]),
+                ]
+            )
+    if gst_number:
+        rows.append(
+            [
+                Paragraph("GST NO", styles["ContactIcon"]),
+                Paragraph(_paragraph_value_text(gst_number, ""), styles["Muted"]),
+            ]
+        )
+
+    if not rows:
+        return Spacer(1, 0)
+
+    table = Table(rows, colWidths=[18 * mm, 96 * mm], hAlign="LEFT")
+    table.setStyle(
+        TableStyle(
+            [
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+                ("TOPPADDING", (0, 0), (-1, -1), 1),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
+                ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#FBF7F1")),
+            ]
+        )
+    )
+    return table
+
+
 def _fit_canvas_text(canvas: Any, text: str, font_name: str, font_size: float, max_width: float) -> str:
     if pdfmetrics.stringWidth(text, font_name, font_size) <= max_width:
         return text
@@ -326,50 +394,79 @@ def _fit_canvas_text(canvas: Any, text: str, font_name: str, font_size: float, m
     return f"{trimmed.rstrip()}{ellipsis}" if trimmed else ellipsis
 
 
+class _LastPageFooterCanvas(pdf_canvas.Canvas):
+    def __init__(self, *args: Any, footer_config: dict[str, Any], **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._saved_page_states: list[dict[str, Any]] = []
+        self._footer_config = footer_config
+
+    def showPage(self) -> None:
+        self._saved_page_states.append(dict(self.__dict__))
+        self._startPage()
+
+    def save(self) -> None:
+        page_count = len(self._saved_page_states)
+        for page_number, page_state in enumerate(self._saved_page_states, start=1):
+            self.__dict__.update(page_state)
+            _draw_page_footer(
+                self,
+                page_number=page_number,
+                show_thank_you=page_number == page_count,
+                **self._footer_config,
+            )
+            super().showPage()
+        super().save()
+
+
 def _draw_page_footer(
     canvas: Any,
-    doc: SimpleDocTemplate,
+    *,
+    page_number: int,
+    page_width: float,
+    left_margin: float,
+    right_margin: float,
     company_name: str,
     footer_address: str,
     footer_contact: str,
+    show_thank_you: bool,
 ) -> None:
     canvas.saveState()
-    page_width, _ = A4
-    max_width = page_width - doc.leftMargin - doc.rightMargin
+    max_width = page_width - left_margin - right_margin
     canvas.setStrokeColor(BORDER_COLOR)
     canvas.setLineWidth(0.35)
     canvas.line(
-        doc.leftMargin,
+        left_margin,
         25 * mm,
-        page_width - doc.rightMargin,
+        page_width - right_margin,
         25 * mm,
     )
-    canvas.setFillColor(INK_COLOR)
-    canvas.setFont("Helvetica-Bold", 8)
-    canvas.drawCentredString(
-        page_width / 2,
-        20 * mm,
-        _fit_canvas_text(
-            canvas,
-            f"THANK YOU FOR CHOOSING {company_name}",
-            "Helvetica-Bold",
-            8,
-            max_width,
-        ),
-    )
+    if show_thank_you:
+        canvas.setFillColor(INK_COLOR)
+        canvas.setFont("Helvetica-Bold", 8)
+        canvas.drawCentredString(
+            page_width / 2,
+            20 * mm,
+            _fit_canvas_text(
+                canvas,
+                f"THANK YOU FOR CHOOSING {company_name}",
+                "Helvetica-Bold",
+                8,
+                max_width,
+            ),
+        )
     canvas.setFillColor(MUTED_COLOR)
     canvas.setFont("Helvetica", 7)
     canvas.drawCentredString(
         page_width / 2,
-        15.5 * mm,
+        15.5 * mm if show_thank_you else 18 * mm,
         _fit_canvas_text(canvas, footer_address, "Helvetica", 7, max_width),
     )
     canvas.drawCentredString(
         page_width / 2,
-        11 * mm,
+        11 * mm if show_thank_you else 13.5 * mm,
         _fit_canvas_text(canvas, footer_contact, "Helvetica", 7, max_width),
     )
-    canvas.drawCentredString(page_width / 2, 6.5 * mm, f"PAGE {doc.page}")
+    canvas.drawCentredString(page_width / 2, 6.5 * mm, f"PAGE {page_number}")
     canvas.restoreState()
 
 
@@ -557,8 +654,25 @@ def _logo_suffix(url: str, content_type: str = "") -> str:
     return ".img"
 
 
+def _company_asset_url(value: Any) -> str:
+    asset_value = _text(value, "")
+    if not asset_value:
+        return ""
+    if asset_value.startswith(("http://", "https://")):
+        return asset_value
+
+    supabase_url = os.getenv("SUPABASE_URL") or os.getenv("NEXT_PUBLIC_SUPABASE_URL")
+    if not supabase_url:
+        return ""
+
+    storage_path = asset_value.lstrip("/")
+    if storage_path.startswith(f"{COMPANY_ASSETS_BUCKET}/"):
+        storage_path = storage_path[len(COMPANY_ASSETS_BUCKET) + 1 :]
+    return f"{supabase_url.rstrip('/')}/storage/v1/object/public/{COMPANY_ASSETS_BUCKET}/{storage_path}"
+
+
 def _download_logo_to_temp_file(logo_url: Any) -> Path | None:
-    url = _text(logo_url, "")
+    url = _company_asset_url(logo_url)
     if not url:
         return None
 
@@ -641,54 +755,44 @@ def generate_quotation_pdf(
 
     story: list[Any] = []
     company_name = _upper_text(company.get("legal_name") or company.get("name"), "COMPANY")
-    company_address = _upper_text(company.get("address"), "")
-    company_phone = _upper_text(company.get("phone"), "")
-    company_email = _upper_text(company.get("email"), "")
-    company_gst = _upper_text(company.get("tax_label"), "-")
+    company_address = _text(company.get("address"), "")
+    company_phone = _text(company.get("phone"), "")
+    company_email = _text(company.get("email"), "")
+    company_website = _text(company.get("website"), "")
+    company_gst = _text(company.get("gst_number"), "")
     footer_address = company_address or company_name
     footer_contact = " | ".join(part for part in [company_phone, company_email] if part) or "MEASUREQUOTE OS"
-    logo, logo_temp_path = _logo_image(company["logo_url"] if "logo_url" in company else None)
-
-    title_block: list[Any] = []
-    if logo is not None:
-        title_block.extend([logo, Spacer(1, 5)])
-    title_block.extend(
-        [
-            Paragraph("QUOTATION", styles["DocumentTitle"]),
-            Paragraph(
-                (
-                    f"QUOTATION NO: {_upper_text(quotation.get('quotation_number'))}<br/>"
-                    f"DATE: {_date_text(quotation.get('created_at'))}<br/>"
-                    f"VERSION: {_upper_text(quotation.get('version'))}"
-                ),
-                styles["QuoteMeta"],
-            ),
-        ]
+    logo, logo_temp_path = _logo_image(
+        company["logo_url"] if "logo_url" in company else None,
+        max_width=46 * mm,
+        max_height=23 * mm,
     )
+    seal, seal_temp_path = _logo_image(company.get("digital_seal_url"), max_width=34 * mm, max_height=24 * mm)
+    if logo is not None:
+        logo.hAlign = "LEFT"
+    if seal is not None:
+        seal.hAlign = "CENTER"
 
     company_info = [
         Paragraph(escape(company_name), styles["CompanyName"]),
-        Paragraph(
-            _paragraph_text(
-                "\n".join(
-                    [
-                        company_address,
-                        f"PHONE: {company_phone}" if company_phone else "",
-                        f"EMAIL: {company_email}" if company_email else "",
-                        f"GST NUMBER: {company_gst}",
-                    ]
-                ),
-                "",
-            ),
-            styles["Muted"],
+        _company_details_table(
+            address=company_address,
+            phone=company_phone,
+            email=company_email,
+            website=company_website,
+            gst_number=company_gst,
+            styles=styles,
         ),
     ]
-    header = Table([[title_block, company_info]], colWidths=[82 * mm, 80 * mm])
+    if logo is not None:
+        header = Table([[logo, company_info]], colWidths=[46 * mm, 116 * mm])
+    else:
+        header = Table([[company_info]], colWidths=[162 * mm])
     header.setStyle(
         TableStyle(
             [
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("ALIGN", (1, 0), (1, 0), "RIGHT"),
+                ("ALIGN", (0, 0), (-1, -1), "LEFT"),
                 ("BOTTOMPADDING", (0, 0), (-1, -1), 9),
             ]
         )
@@ -854,6 +958,28 @@ def generate_quotation_pdf(
     story.append(terms_notes)
     story.append(Spacer(1, 12))
 
+    signature_rows: list[list[Any]] = [
+        [Paragraph("AUTHORIZED SIGNATURE", styles["Signature"])],
+    ]
+    if seal is not None:
+        signature_rows.extend([[Spacer(1, 6)], [seal], [Spacer(1, 6)]])
+    else:
+        signature_rows.append([Spacer(1, 18)])
+    signature_rows.append([Paragraph(f"FOR {escape(company_name)}", styles["Signature"])])
+    signature_block = Table(signature_rows, colWidths=[72 * mm], hAlign="CENTER")
+    signature_block.setStyle(
+        TableStyle(
+            [
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                ("TOPPADDING", (0, 0), (-1, -1), 1),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
+            ]
+        )
+    )
+
     signature = Table(
         [
             [
@@ -861,24 +987,23 @@ def generate_quotation_pdf(
                     "WE LOOK FORWARD TO CRAFTING A REFINED INTERIOR EXPERIENCE FOR YOUR SPACE.",
                     styles["Muted"],
                 ),
-                [
-                    Spacer(1, 10),
-                    Paragraph("AUTHORIZED SIGNATURE", styles["Signature"]),
-                    Paragraph(f"FOR {escape(company_name)}", styles["Muted"]),
-                ],
+                "",
+                signature_block,
             ],
         ],
-        colWidths=[88 * mm, 68 * mm],
+        colWidths=[77.5 * mm, 1 * mm, 77.5 * mm],
     )
     signature.setStyle(
         TableStyle(
             [
                 ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#FBFCFE")),
                 ("BOX", (0, 0), (-1, -1), 0.5, BORDER_COLOR),
-                ("LINEABOVE", (1, 0), (1, 0), 1, ACCENT_COLOR),
+                ("BACKGROUND", (1, 0), (1, 0), ACCENT_COLOR),
                 ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
                 ("LEFTPADDING", (0, 0), (-1, -1), 10),
                 ("RIGHTPADDING", (0, 0), (-1, -1), 10),
+                ("LEFTPADDING", (1, 0), (1, 0), 0),
+                ("RIGHTPADDING", (1, 0), (1, 0), 0),
                 ("TOPPADDING", (0, 0), (-1, -1), 8),
                 ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
             ]
@@ -887,16 +1012,25 @@ def generate_quotation_pdf(
     story.append(KeepTogether(signature))
 
     try:
+        footer_config = {
+            "page_width": A4[0],
+            "left_margin": doc.leftMargin,
+            "right_margin": doc.rightMargin,
+            "company_name": company_name,
+            "footer_address": footer_address,
+            "footer_contact": footer_contact,
+        }
         doc.build(
             story,
-            onFirstPage=lambda canvas, document: _draw_page_footer(
-                canvas, document, company_name, footer_address, footer_contact
-            ),
-            onLaterPages=lambda canvas, document: _draw_page_footer(
-                canvas, document, company_name, footer_address, footer_contact
+            canvasmaker=lambda *args, **kwargs: _LastPageFooterCanvas(
+                *args,
+                footer_config=footer_config,
+                **kwargs,
             ),
         )
     finally:
         if logo_temp_path is not None:
             logo_temp_path.unlink(missing_ok=True)
+        if seal_temp_path is not None:
+            seal_temp_path.unlink(missing_ok=True)
     return pdf_path, pdf_url

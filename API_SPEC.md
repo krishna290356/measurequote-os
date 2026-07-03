@@ -47,7 +47,7 @@ Returns backend health.
 
 ### POST /api/v1/companies
 
-Create a company and owner membership for the authenticated user.
+Create a company and owner membership for the authenticated user. Company profile supports PDF branding fields including `address`, `website`, `gst_number`, `logo_url`, and `digital_seal_url`.
 
 ### GET /api/v1/companies
 
@@ -59,7 +59,7 @@ Get company details.
 
 ### PATCH /api/v1/companies/{company_id}
 
-Update company settings, including default unit system.
+Update company settings, including default unit system and PDF branding fields (`address`, `website`, `gst_number`, `logo_url`, `digital_seal_url`).
 
 ## Company Members
 
@@ -341,8 +341,9 @@ Generation behavior:
 - Supports `tax_percent`.
 - Calculates `tax_amount`.
 - Calculates `total`.
-- Uses quotation number format `MQ-{YEAR}-{SEQUENCE}`, for example `MQ-2026-0001`.
-- If a quotation already exists for the project, creates the next version without overwriting old quotations.
+- Uses database-backed quotation number format `MQ-{YEAR}-{SEQUENCE}`, for example `MQ-2026-0001`.
+- Every newly generated quotation receives the next company/year sequence number without overwriting old quotations.
+- If quotations already exist for the project, creates the next version while keeping existing quotation numbers unchanged.
 
 Totals:
 

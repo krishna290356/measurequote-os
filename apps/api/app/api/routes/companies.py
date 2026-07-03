@@ -13,6 +13,61 @@ from app.services.authorization import require_company_member
 router = APIRouter(prefix="/companies", tags=["companies"])
 
 WritableCompanyRoles = ("owner", "admin")
+CompanyReadColumns = """
+  id,
+  name,
+  legal_name,
+  email,
+  phone,
+  website,
+  address,
+  gst_number,
+  logo_url,
+  digital_seal_url,
+  default_unit_system,
+  currency_code,
+  created_at,
+  updated_at
+"""
+WritableCompanyFields = {
+    "name",
+    "legal_name",
+    "email",
+    "phone",
+    "website",
+    "address",
+    "gst_number",
+    "logo_url",
+    "digital_seal_url",
+    "default_unit_system",
+    "currency_code",
+}
+LegacyCompanyFieldMap = {
+    "tax_label": "gst_number",
+    "seal_url": "digital_seal_url",
+}
+
+
+def _normalized_company_payload(
+    payload: CompanyCreate | CompanyUpdate,
+    *,
+    exclude_unset: bool,
+) -> dict:
+    data = payload.model_dump(mode="json", exclude_unset=exclude_unset)
+    for legacy_field, canonical_field in LegacyCompanyFieldMap.items():
+        legacy_value = data.get(legacy_field)
+        if legacy_value is not None and data.get(canonical_field) is None:
+            data[canonical_field] = legacy_value
+        data.pop(legacy_field, None)
+    return {
+        field: value
+        for field, value in data.items()
+        if field in WritableCompanyFields
+    }
+
+
+def _canonical_company_response(company: dict | None) -> dict | None:
+    return company
 
 
 @router.post("", response_model=CompanyRead, status_code=status.HTTP_201_CREATED)
@@ -21,25 +76,39 @@ async def create_company(
     session: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
 ) -> dict:
-    data = payload.model_dump(mode="json")
+    data = _normalized_company_payload(payload, exclude_unset=False)
     async with session.begin():
         result = await session.execute(
             text(
                 """
                 insert into companies (
-                  name, legal_name, email, phone, address, tax_label, logo_url,
+                  name, legal_name, email, phone, website, address, gst_number, logo_url, digital_seal_url,
                   default_unit_system, currency_code
                 )
                 values (
-                  :name, :legal_name, :email, :phone, :address, :tax_label, :logo_url,
+                  :name, :legal_name, :email, :phone, :website, :address, :gst_number, :logo_url, :digital_seal_url,
                   :default_unit_system, :currency_code
                 )
-                returning *
+                returning
+                  id,
+                  name,
+                  legal_name,
+                  email,
+                  phone,
+                  website,
+                  address,
+                  gst_number,
+                  logo_url,
+                  digital_seal_url,
+                  default_unit_system,
+                  currency_code,
+                  created_at,
+                  updated_at
                 """
             ),
             data,
         )
-        company = row_to_dict(result.mappings().one())
+        company = _canonical_company_response(row_to_dict(result.mappings().one()))
         await session.execute(
             text(
                 """
@@ -62,7 +131,21 @@ async def list_companies(
     result = await session.execute(
         text(
             """
-            select c.*
+            select
+              c.id,
+              c.name,
+              c.legal_name,
+              c.email,
+              c.phone,
+              c.website,
+              c.address,
+              c.gst_number,
+              c.logo_url,
+              c.digital_seal_url,
+              c.default_unit_system,
+              c.currency_code,
+              c.created_at,
+              c.updated_at
             from companies c
             inner join company_members cm on cm.company_id = c.id
             where cm.user_id = :user_id
@@ -72,7 +155,10 @@ async def list_companies(
         ),
         {"user_id": current_user.id, "limit": limit, "offset": offset},
     )
-    return [dict(row) for row in result.mappings().all()]
+    return [
+        _canonical_company_response(dict(row))
+        for row in result.mappings().all()
+    ]
 
 
 @router.get("/{company_id}", response_model=CompanyRead)
@@ -83,10 +169,17 @@ async def get_company(
 ) -> dict:
     await require_company_member(session, company_id, current_user.id)
     result = await session.execute(
-        text("select * from companies where id = :company_id"),
+        text(
+            f"""
+            select
+              {CompanyReadColumns}
+            from companies
+            where id = :company_id
+            """
+        ),
         {"company_id": company_id},
     )
-    company = row_to_dict(result.mappings().one_or_none())
+    company = _canonical_company_response(row_to_dict(result.mappings().one_or_none()))
     if company is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -103,7 +196,7 @@ async def update_company(
     current_user: Annotated[AuthenticatedUser, Depends(get_current_user)],
 ) -> dict:
     await require_company_member(session, company_id, current_user.id, WritableCompanyRoles)
-    data = payload.model_dump(mode="json", exclude_unset=True)
+    data = _normalized_company_payload(payload, exclude_unset=True)
     if not data:
         return await get_company(company_id, session, current_user)
 
@@ -113,16 +206,16 @@ async def update_company(
                 "companies",
                 list(data.keys()),
                 "id = :company_id",
+                returning=CompanyReadColumns,
             )
         ),
         {**data, "company_id": company_id},
     )
     await session.commit()
-    company = row_to_dict(result.mappings().one_or_none())
+    company = _canonical_company_response(row_to_dict(result.mappings().one_or_none()))
     if company is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "not_found", "message": "Company was not found."},
         )
     return company
-

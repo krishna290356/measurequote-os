@@ -35,13 +35,25 @@ export function AppShell({ children }: { children: ReactNode }) {
       return;
     }
 
-    if (user && isPublicRoute) {
-      router.replace("/");
+    if (!user || !isPublicRoute || isLoading) {
+      return;
     }
-  }, [isAuthLoading, isPublicRoute, router, user]);
+
+    if (error) {
+      router.replace("/");
+      return;
+    }
+
+    if (companies.length === 0) {
+      router.replace(onboardingRoute);
+      return;
+    }
+
+    router.replace("/");
+  }, [companies.length, error, isAuthLoading, isLoading, isPublicRoute, router, user]);
 
   useEffect(() => {
-    if (isAuthLoading || !user || isLoading || isPublicRoute) {
+    if (isAuthLoading || !user || isLoading || isPublicRoute || error) {
       return;
     }
 
@@ -55,6 +67,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   }, [
     companies.length,
+    error,
     isAuthLoading,
     isLoading,
     isOnboardingRoute,
@@ -68,11 +81,37 @@ export function AppShell({ children }: { children: ReactNode }) {
     router.replace("/login");
   }
 
-  if (isPublicRoute || isOnboardingRoute) {
+  if (isPublicRoute) {
     return <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(37,99,235,0.08),_transparent_32%),#f8fafc]">{children}</div>;
   }
 
   if (isAuthLoading || !user || (isLoading && companies.length === 0)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+        <div className="rounded-3xl border border-slate-200 bg-white px-6 py-5 text-center shadow-soft">
+          <p className="text-sm font-semibold text-slate-950">Loading workspace</p>
+          <p className="mt-1 text-sm text-slate-500">Checking your session and company access...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (isOnboardingRoute) {
+    if (isLoading || error || companies.length > 0) {
+      return (
+        <div className="flex min-h-screen items-center justify-center bg-slate-50">
+          <div className="rounded-3xl border border-slate-200 bg-white px-6 py-5 text-center shadow-soft">
+            <p className="text-sm font-semibold text-slate-950">Loading workspace</p>
+            <p className="mt-1 text-sm text-slate-500">Checking your session and company access...</p>
+          </div>
+        </div>
+      );
+    }
+
+    return <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(37,99,235,0.08),_transparent_32%),#f8fafc]">{children}</div>;
+  }
+
+  if (!error && companies.length === 0) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50">
         <div className="rounded-3xl border border-slate-200 bg-white px-6 py-5 text-center shadow-soft">

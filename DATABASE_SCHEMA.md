@@ -29,9 +29,11 @@ Company account/workspace.
 - `legal_name text`
 - `email text`
 - `phone text`
+- `website text`
 - `address text`
-- `tax_label text`
+- `gst_number text`
 - `logo_url text`
+- `digital_seal_url text`
 - `default_unit_system unit_system not null default 'metric'`
 - `currency_code char(3) not null default 'INR'`
 - `created_at timestamptz`
@@ -237,6 +239,17 @@ Quotation header and totals.
 - `updated_at timestamptz`
 
 Unique key: `(company_id, quotation_number, version)`.
+
+### quotation_number_sequences
+
+Database-backed quotation numbering cursor per company and year.
+
+- `company_id uuid references companies(id)`
+- `year integer not null`
+- `next_sequence integer not null default 1`
+- `updated_at timestamptz`
+
+Primary key: `(company_id, year)`.
 
 ### quotation_lines
 

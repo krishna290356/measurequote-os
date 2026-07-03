@@ -1,5 +1,103 @@
 # MeasureQuote OS - Development Log
 
+## 2026-07-03
+
+### Quotation PDF Visual Refinement
+
+- Increased quotation PDF header logo bounds by roughly 25% while preserving the existing header structure.
+- Updated company header contact rows so labels remain uppercase but saved values render exactly as stored for address, phone, email, website, and GST number.
+- Refined the authorized signature section with a centered digital seal, centered `FOR {company}` text, balanced spacing, and a centered gold divider.
+- Kept quotation generation flow, API contracts, routing, database logic, numbering, GST/tax logic, calculations, logo upload, digital seal upload, pagination, footer behavior, and business logic unchanged.
+- Testing instructions: regenerate an existing quotation PDF; confirm email/website/GST/address/phone casing matches Settings exactly; confirm the logo is larger; confirm the seal and `FOR {company}` are centered in the signature block.
+
+## 2026-06-30
+
+### Backend Company Canonical Response Fix
+
+- Fixed backend company API responses so create, list, get, and update return explicit canonical fields instead of wildcard database rows.
+- Ensured `PATCH /companies/{id}` saves and returns `website`, `gst_number`, and `digital_seal_url`.
+- Ensured `GET /companies` and `GET /companies/{id}` return `website`, `gst_number`, and `digital_seal_url` for Settings reloads.
+- Prevented legacy `tax_label` or `seal_url` columns from leaking in company API responses while preserving safe legacy update normalization.
+- Kept frontend, authentication, clients, projects, measurements, BOQ, quotations, PDF totals, and unrelated modules unchanged.
+- Testing instructions: save GST Number and Website in Settings; confirm the PATCH response includes `gst_number` and `website`; refresh Settings and confirm values remain; upload/save a digital seal and confirm the response includes `digital_seal_url`.
+
+## 2026-06-28
+
+### Company Settings UI State Reflection Fix
+
+- Fixed Company Settings UI state after successful company saves by adding a company-context `upsertCompany` helper.
+- Updated Settings save flow to immediately merge the PATCH/POST response into local company state after base company save, logo upload save, and digital seal upload save.
+- Kept the final company refetch after save so refresh/logout/login behavior continues to use backend data while the selected company card updates immediately.
+- Added backend company response canonicalization so list/get/update responses map legacy `tax_label` to `gst_number` and legacy `seal_url` to `digital_seal_url` when older database rows still contain those fields.
+- Preserved canonical frontend payload fields: `website`, `gst_number`, and `digital_seal_url`.
+- Kept authentication, clients, projects, measurements, BOQ, quotation calculations, PDF totals, and unrelated modules unchanged.
+- Testing instructions: save website, GST Number, and digital seal in Settings; verify the selected company card updates immediately; refresh/logout/login and confirm the values remain; generate a PDF and confirm website, GST, address, and seal appear.
+
+### Company Settings Persistence Source Fix
+
+- Re-traced the complete Company Settings flow from form fields, save handler, API client, backend schema, PATCH endpoint, database columns, GET company response, company context, selected company card, and PDF generation.
+- Confirmed the active Settings form sends canonical `website`, `gst_number`, and `digital_seal_url` payload keys.
+- Added backend PATCH normalization so stale legacy payload keys `tax_label` and `seal_url` are mapped into canonical `gst_number` and `digital_seal_url` instead of being ignored.
+- Filtered company create/update SQL data to writable company columns only, preventing legacy or unexpected request keys from being written directly.
+- Kept company API responses, Settings rendering, and PDF generation on canonical `website`, `gst_number`, and `digital_seal_url`.
+- Kept authentication, clients, projects, measurements, BOQ, quotation calculations, PDF totals, and logo upload behavior unchanged.
+- Testing instructions: save GST Number, Website, and Digital Seal in Settings; refresh and confirm the selected company card still shows all three; logout/login and confirm values remain; generate a quotation PDF and confirm address, website, GST, and digital seal appear.
+
+### Company Settings Field Naming Canonicalization
+
+- Standardized company profile fields end-to-end to `website`, `gst_number`, and `digital_seal_url`.
+- Removed Settings usage of `tax_label` for GST and stopped sending `tax_label` in the company PATCH payload.
+- Renamed frontend/API digital seal handling from `seal_url` to `digital_seal_url` for Settings payloads, responses, selected company preview, and PDF generation.
+- Added a follow-up Supabase migration to add `digital_seal_url` and copy existing `seal_url` values when present for backward compatibility.
+- Updated `DATABASE_SCHEMA.md` and `API_SPEC.md` to document `digital_seal_url` instead of `seal_url`.
+- Kept authentication, clients, projects, measurements, BOQ, quotation calculations, PDF totals, and logo upload behavior unchanged.
+- Testing instructions: save GST Number and Website in Settings, refresh and confirm both remain; upload a digital seal and confirm preview remains after refresh; generate a PDF and confirm GST, website, address, and digital seal render.
+
+### Company Settings Persistence and PDF Details Fix
+
+- Verified and kept `gst_number` in company API request/response models, Settings payloads, and company context refresh flow so GST remains visible after reload/login once the migration is applied.
+- Added `website` to company schema, Supabase migrations, API schemas, frontend company types, Settings display, Settings edit form, and PDF company details.
+- Improved Settings digital seal preview by resolving either full public URLs or stored `company-assets` storage paths and cache-busting replaced seal URLs.
+- Updated quotation PDF company details to render company name, address, phone, email, website, and `GST NO` from saved company profile values with missing lines hidden gracefully.
+- Added small text-safe PDF contact markers for phone, email, and website so ReportLab generation does not depend on external icon assets.
+- Kept logo upload behavior, authentication, clients, projects, measurements, BOQ, quotation totals, GST/tax calculations, and database relationships unchanged.
+- Testing instructions: save GST Number and Website in Settings, refresh and confirm both remain; upload a digital seal and confirm preview appears; regenerate a quotation PDF and confirm address, GST, phone/email/website markers, website, and seal render; confirm logo upload still works.
+
+### Company Branding, PDF Footer, and Quotation Numbering Enhancements
+
+- Added company profile fields for `gst_number` and `digital_seal_url` with Supabase migrations for fresh and existing databases.
+- Added `quotation_number_sequences` for database-backed company/year quotation numbering and switched generated quotations to consume the next sequence without reusing numbers.
+- Extended company create/update/read schemas and SQL to persist GST number and digital seal URL while preserving existing company fields.
+- Updated Settings to show/edit GST Number, upload/preview a Digital Company Seal, and save the seal URL using the existing `company-assets` storage bucket.
+- Updated quotation PDFs to pull company address, GST number, logo, and digital seal automatically from the saved company profile.
+- Removed the visible quotation header block containing `QUOTATION`, quotation number, date, and version from generated PDFs.
+- Changed the PDF footer so `THANK YOU FOR CHOOSING {company_name}` appears only on the last page while page numbers continue on all pages.
+- Rendered the digital company seal below the Authorized Signature section when saved.
+- Kept authentication, client/project/measurement/BOQ workflows, quotation calculations, PDF calculations, and unrelated database relationships unchanged.
+
+### Auth and Onboarding Redirect Fix
+
+- Fixed the global app shell redirect flow so unauthenticated users on protected routes, including `/onboarding/company`, are sent to `/login` instead of seeing company creation.
+- Updated public-route handling so signed-in users are routed based on workspace state: no companies go to `/onboarding/company`, existing companies go to the dashboard at `/`.
+- Prevented protected app pages from rendering while session/company state is unresolved, avoiding flashes of Dashboard or Create Company during redirects.
+- Updated company loading so expired/unauthorized company fetch failures clear the session and return users to login instead of being treated as "no company".
+- Added a page-level guard to company onboarding and kept company creation selecting the new workspace before redirecting to the dashboard.
+- Kept backend logic, database schema, auth API contracts, measurements, BOQ, quotations, PDFs, and Site Gallery business logic unchanged.
+- Files changed: `apps/web/components/app-shell.tsx`, `apps/web/components/company-provider.tsx`, `apps/web/app/onboarding/company/page.tsx`.
+- Testing instructions: with no session open `/`, `/clients`, `/projects`, `/site-gallery`, `/settings`, and `/onboarding/company` and confirm redirect to `/login`; log in with no company and confirm `/onboarding/company`; create a company and confirm dashboard `/`; log in with an existing company and confirm dashboard `/`; expire/remove the token and confirm the next protected route returns to `/login`.
+
+### Site Gallery Upload UX Fix
+
+- Fixed the Site Gallery upload form so `Upload Images` becomes active as soon as at least one valid JPG, JPEG, PNG, or WEBP image is selected.
+- Made project selection optional; uploads without a project now save as company-level gallery images instead of blocking on `No projects available`.
+- Added multiple image selection, selected file count, selected file names, removable selected files, and per-file upload success/error feedback.
+- Added a mobile `Take Photo` action using an environment camera file input that feeds into the same upload flow.
+- Added Site Gallery-only folder organization with default folders, `Create Folder`, folder selection, `Uncategorized` fallback, and folder metadata on new gallery uploads.
+- Updated Site Gallery storage paths for new uploads to include folder and project/company scope while preserving existing image metadata loading.
+- Kept Project Documents separate and did not change authentication, company creation, clients, projects, measurements, BOQ, quotations, PDF generation, backend business logic, or database schema.
+- Files changed: `apps/web/app/site-gallery/page.tsx`, `apps/web/lib/site-gallery.ts`.
+- Testing instructions: open `/site-gallery`, select one image with no project selected and upload, select multiple images and upload, create a folder and upload into it, use `Take Photo` on mobile, refresh and confirm images persist, then spot-check Clients, Projects, Measurements, BOQ, Quotations, and PDF flows remain unchanged.
+
 ## 2026-06-26
 
 ### Mobile Responsive SaaS Layout Refactor

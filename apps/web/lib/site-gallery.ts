@@ -20,10 +20,11 @@ export type SiteGalleryCategory = (typeof siteGalleryCategories)[number];
 export type SiteGalleryImage = {
   id: string;
   company_id: string;
-  project_id: string;
-  client_id: string;
+  project_id: string | null;
+  client_id: string | null;
   image_name: string;
   category: SiteGalleryCategory;
+  folder?: string;
   storage_path: string;
   metadata_path: string;
   file_size: number;
@@ -77,6 +78,25 @@ function sanitizeFilename(filename: string) {
   return extension ? `${safeBaseName}.${extension}` : safeBaseName;
 }
 
+function sanitizeFolderName(folder: string) {
+  return (
+    folder
+      .trim()
+      .replace(/[^a-zA-Z0-9._ -]+/g, "")
+      .replace(/\s+/g, " ")
+      .slice(0, 60) || "Uncategorized"
+  );
+}
+
+function storageSegment(value: string) {
+  return value
+    .trim()
+    .replace(/[^a-zA-Z0-9._-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 80) || "uncategorized";
+}
+
 function encodeStoragePath(storagePath: string) {
   return storagePath.split("/").map(encodeURIComponent).join("/");
 }
@@ -128,9 +148,17 @@ export function validateSiteGalleryImage(file: File) {
   }
 }
 
-export function buildSiteGalleryImagePath(companyId: string, projectId: string, imageId: string, file: File) {
+export function buildSiteGalleryImagePath(
+  companyId: string,
+  projectId: string | null | undefined,
+  folder: string,
+  imageId: string,
+  file: File,
+) {
   validateSiteGalleryImage(file);
-  return `${companyId}/images/${projectId}/${imageId}-${sanitizeFilename(file.name)}`;
+  const folderSegment = storageSegment(sanitizeFolderName(folder));
+  const scopeSegment = projectId ? `projects/${projectId}` : "company";
+  return `${companyId}/images/${folderSegment}/${scopeSegment}/${imageId}-${sanitizeFilename(file.name)}`;
 }
 
 export function buildSiteGalleryMetadataPath(companyId: string, imageId: string) {
@@ -141,20 +169,23 @@ export async function uploadSiteGalleryImage({
   companyId,
   projectId,
   clientId,
+  folder = "Uncategorized",
   category,
   file,
   onProgress,
 }: {
   companyId: string;
-  projectId: string;
-  clientId: string;
+  projectId?: string | null;
+  clientId?: string | null;
+  folder?: string;
   category: SiteGalleryCategory;
   file: File;
   onProgress?: (progress: number) => void;
 }) {
   const { url } = requireSupabaseConfig();
   const imageId = createId();
-  const storagePath = buildSiteGalleryImagePath(companyId, projectId, imageId, file);
+  const normalizedFolder = sanitizeFolderName(folder);
+  const storagePath = buildSiteGalleryImagePath(companyId, projectId, normalizedFolder, imageId, file);
   const metadataPath = buildSiteGalleryMetadataPath(companyId, imageId);
   const uploadUrl = `${url}/storage/v1/object/${SITE_GALLERY_BUCKET}/${encodeStoragePath(storagePath)}`;
   const headers = await storageHeaders(file.type || "application/octet-stream");
@@ -185,10 +216,11 @@ export async function uploadSiteGalleryImage({
   const metadata: SiteGalleryImage = {
     id: imageId,
     company_id: companyId,
-    project_id: projectId,
-    client_id: clientId,
+    project_id: projectId ?? null,
+    client_id: clientId ?? null,
     image_name: file.name,
     category,
+    folder: normalizedFolder,
     storage_path: storagePath,
     metadata_path: metadataPath,
     file_size: file.size,

@@ -12,7 +12,7 @@ import { LoadingState } from "@/components/loading-state";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { uploadCompanyLogo } from "@/lib/company-assets";
+import { companyAssetPublicUrl, uploadCompanyLogo, uploadCompanySeal } from "@/lib/company-assets";
 import { masterDataApi, type Company, type CompanyPayload, type UnitSystem } from "@/lib/master-data-api";
 
 function optionalValue(value: FormDataEntryValue | null) {
@@ -28,6 +28,7 @@ export default function SettingsPage() {
     isLoading,
     error,
     selectCompany,
+    upsertCompany,
     refreshCompanies,
   } = useCompany();
   const [modalMode, setModalMode] = useState<"create" | "edit" | null>(null);
@@ -36,21 +37,31 @@ export default function SettingsPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreviewUrl, setLogoPreviewUrl] = useState<string | null>(null);
+  const [sealFile, setSealFile] = useState<File | null>(null);
+  const [sealPreviewUrl, setSealPreviewUrl] = useState<string | null>(null);
 
   useEffect(() => {
     return () => {
       if (logoPreviewUrl?.startsWith("blob:")) {
         URL.revokeObjectURL(logoPreviewUrl);
       }
+      if (sealPreviewUrl?.startsWith("blob:")) {
+        URL.revokeObjectURL(sealPreviewUrl);
+      }
     };
-  }, [logoPreviewUrl]);
+  }, [logoPreviewUrl, sealPreviewUrl]);
 
   function resetLogoState(company: Company | null = null) {
     if (logoPreviewUrl?.startsWith("blob:")) {
       URL.revokeObjectURL(logoPreviewUrl);
     }
     setLogoFile(null);
-    setLogoPreviewUrl(company?.logo_url ?? null);
+    setLogoPreviewUrl(companyAssetPublicUrl(company?.logo_url));
+    if (sealPreviewUrl?.startsWith("blob:")) {
+      URL.revokeObjectURL(sealPreviewUrl);
+    }
+    setSealFile(null);
+    setSealPreviewUrl(companyAssetPublicUrl(company?.digital_seal_url));
   }
 
   function openCreateModal() {
@@ -79,7 +90,18 @@ export default function SettingsPage() {
       URL.revokeObjectURL(logoPreviewUrl);
     }
 
-    setLogoPreviewUrl(file ? URL.createObjectURL(file) : editingCompany?.logo_url ?? null);
+    setLogoPreviewUrl(file ? URL.createObjectURL(file) : companyAssetPublicUrl(editingCompany?.logo_url));
+  }
+
+  function handleSealChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+    setSealFile(file);
+
+    if (sealPreviewUrl?.startsWith("blob:")) {
+      URL.revokeObjectURL(sealPreviewUrl);
+    }
+
+    setSealPreviewUrl(file ? URL.createObjectURL(file) : companyAssetPublicUrl(editingCompany?.digital_seal_url));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -90,9 +112,11 @@ export default function SettingsPage() {
       legal_name: optionalValue(formData.get("legal_name")),
       email: optionalValue(formData.get("email")),
       phone: optionalValue(formData.get("phone")),
+      website: optionalValue(formData.get("website")),
       address: optionalValue(formData.get("address")),
-      tax_label: optionalValue(formData.get("tax_label")),
+      gst_number: optionalValue(formData.get("gst_number")),
       logo_url: optionalValue(formData.get("logo_url")),
+      digital_seal_url: optionalValue(formData.get("digital_seal_url")),
       default_unit_system: String(formData.get("default_unit_system") ?? "metric") as UnitSystem,
       currency_code: String(formData.get("currency_code") ?? "INR").trim() || "INR",
     };
@@ -104,14 +128,22 @@ export default function SettingsPage() {
         modalMode === "edit" && editingCompany
           ? await masterDataApi.companies.update(editingCompany.id, payload)
           : await masterDataApi.companies.create(payload);
+      upsertCompany(savedCompany);
 
       if (logoFile) {
         const logoUrl = await uploadCompanyLogo(savedCompany.id, logoFile);
         savedCompany = await masterDataApi.companies.update(savedCompany.id, { logo_url: logoUrl });
+        upsertCompany(savedCompany);
       }
 
-      await refreshCompanies();
+      if (sealFile) {
+        const sealUrl = await uploadCompanySeal(savedCompany.id, sealFile);
+        savedCompany = await masterDataApi.companies.update(savedCompany.id, { digital_seal_url: sealUrl });
+        upsertCompany(savedCompany);
+      }
+
       selectCompany(savedCompany.id);
+      await refreshCompanies();
       closeModal();
     } catch (caughtError) {
       setFormError(caughtError instanceof Error ? caughtError.message : "Unable to save company.");
@@ -125,9 +157,9 @@ export default function SettingsPage() {
       header: "Company",
       cell: (company) => (
         <div className="flex items-center gap-3">
-          {company.logo_url ? (
+          {companyAssetPublicUrl(company.logo_url) ? (
             <img
-              src={company.logo_url}
+              src={companyAssetPublicUrl(company.logo_url) ?? ""}
               alt={`${company.name} logo`}
               className="h-10 w-10 rounded-lg border bg-white object-contain p-1"
             />
@@ -195,10 +227,10 @@ export default function SettingsPage() {
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             <div className="flex items-center gap-4">
-              {selectedCompany?.logo_url ? (
+              {companyAssetPublicUrl(selectedCompany?.logo_url) ? (
                 <img
-                  src={selectedCompany.logo_url}
-                  alt={`${selectedCompany.name} logo`}
+                  src={companyAssetPublicUrl(selectedCompany?.logo_url) ?? ""}
+                  alt={`${selectedCompany?.name ?? "Company"} logo`}
                   className="h-16 w-16 rounded-xl border bg-white object-contain p-2"
                 />
               ) : (
@@ -217,6 +249,26 @@ export default function SettingsPage() {
             </div>
             <p className="text-slate-500">{selectedCompany?.address ?? "No address saved"}</p>
             <p className="text-slate-500">{selectedCompany?.email ?? "No email saved"}</p>
+            <p className="text-slate-500">{selectedCompany?.website ?? "No website saved"}</p>
+            <p className="text-slate-500">
+              GST: {selectedCompany?.gst_number ?? "No GST number saved"}
+            </p>
+            <div className="flex items-center gap-4 rounded-lg border bg-slate-50 p-3">
+              {companyAssetPublicUrl(selectedCompany?.digital_seal_url) ? (
+                <img
+                  src={companyAssetPublicUrl(selectedCompany?.digital_seal_url) ?? ""}
+                  alt={`${selectedCompany?.name ?? "Company"} digital seal`}
+                  className="h-16 w-20 rounded-lg border bg-white object-contain p-2"
+                />
+              ) : (
+                <div className="flex h-16 w-20 items-center justify-center rounded-lg border border-dashed bg-white text-xs font-medium text-slate-400">
+                  No seal
+                </div>
+              )}
+              <p className="text-sm text-slate-500">
+                {selectedCompany?.digital_seal_url ? "Digital seal ready for quotation PDFs" : "No digital seal uploaded"}
+              </p>
+            </div>
             {selectedCompany ? (
               <Button variant="outline" onClick={() => openEditModal(selectedCompany)}>
                 Edit selected company
@@ -244,8 +296,8 @@ export default function SettingsPage() {
               </p>
             </div>
             <div className="rounded-lg border bg-slate-50 p-4">
-              <p className="text-sm font-medium text-slate-950">Tax label</p>
-              <p className="mt-1 text-sm text-slate-500">{selectedCompany?.tax_label ?? "Not set"}</p>
+              <p className="text-sm font-medium text-slate-950">GST Number</p>
+              <p className="mt-1 text-sm text-slate-500">{selectedCompany?.gst_number ?? "Not set"}</p>
             </div>
             <div className="rounded-lg border bg-slate-50 p-4">
               <p className="text-sm font-medium text-slate-950">PDF style</p>
@@ -273,7 +325,8 @@ export default function SettingsPage() {
           />
           <TextField label="Email" name="email" type="email" defaultValue={editingCompany?.email ?? ""} />
           <TextField label="Phone" name="phone" defaultValue={editingCompany?.phone ?? ""} />
-          <TextField label="Tax label" name="tax_label" defaultValue={editingCompany?.tax_label ?? ""} />
+          <TextField label="Website" name="website" defaultValue={editingCompany?.website ?? ""} />
+          <TextField label="GST Number" name="gst_number" defaultValue={editingCompany?.gst_number ?? ""} />
           <TextField
             label="Currency code"
             name="currency_code"
@@ -289,6 +342,11 @@ export default function SettingsPage() {
             <option value="imperial">imperial</option>
           </SelectField>
           <TextField label="Logo URL" name="logo_url" defaultValue={editingCompany?.logo_url ?? ""} />
+          <TextField
+            label="Digital Seal URL"
+            name="digital_seal_url"
+            defaultValue={editingCompany?.digital_seal_url ?? ""}
+          />
           <div className="space-y-2 md:col-span-2">
             <label className="space-y-1.5">
               <span className="text-sm font-medium text-slate-700">Upload logo</span>
@@ -315,6 +373,36 @@ export default function SettingsPage() {
                 <p className="text-sm font-medium text-slate-950">Logo preview</p>
                 <p className="mt-1 text-sm text-slate-500">
                   Uploads to Supabase Storage bucket company-assets and saves the public URL.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="space-y-2 md:col-span-2">
+            <label className="space-y-1.5">
+              <span className="text-sm font-medium text-slate-700">Upload digital company seal</span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleSealChange}
+                className="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm shadow-slate-950/[0.02] file:mr-4 file:rounded-lg file:border-0 file:bg-slate-950 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+              />
+            </label>
+            <div className="flex items-center gap-4 rounded-lg border bg-slate-50 p-4">
+              {sealPreviewUrl ? (
+                <img
+                  src={sealPreviewUrl}
+                  alt="Digital company seal preview"
+                  className="h-20 w-28 rounded-lg border bg-white object-contain p-2"
+                />
+              ) : (
+                <div className="flex h-20 w-28 items-center justify-center rounded-lg border border-dashed bg-white text-xs font-medium text-slate-400">
+                  No seal
+                </div>
+              )}
+              <div>
+                <p className="text-sm font-medium text-slate-950">Digital seal preview</p>
+                <p className="mt-1 text-sm text-slate-500">
+                  Uploads to Supabase Storage bucket company-assets and saves the public URL for quotation PDFs.
                 </p>
               </div>
             </div>

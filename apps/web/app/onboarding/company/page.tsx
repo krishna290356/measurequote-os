@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
+import { useAuth } from "@/components/auth-provider";
 import { useCompany } from "@/components/company-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,9 +17,16 @@ function optionalValue(value: FormDataEntryValue | null) {
 
 export default function CompanyOnboardingPage() {
   const router = useRouter();
+  const { user, isLoading: isAuthLoading, signOut } = useAuth();
   const { refreshCompanies, selectCompany } = useCompany();
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!isAuthLoading && !user) {
+      router.replace("/login");
+    }
+  }, [isAuthLoading, router, user]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -37,14 +45,39 @@ export default function CompanyOnboardingPage() {
     setError(null);
     try {
       const company = await masterDataApi.companies.create(payload);
+      selectCompany(company.id);
       await refreshCompanies();
       selectCompany(company.id);
       router.replace("/");
     } catch (caughtError) {
-      setError(caughtError instanceof Error ? caughtError.message : "Unable to create company.");
+      const message = caughtError instanceof Error ? caughtError.message : "Unable to create company.";
+      if (
+        message.toLowerCase().includes("session expired") ||
+        message.toLowerCase().includes("unauthorized") ||
+        message.toLowerCase().includes("invalid token")
+      ) {
+        await signOut().catch(() => undefined);
+        router.replace("/login");
+        return;
+      }
+
+      setError(message);
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  if (isAuthLoading || !user) {
+    return (
+      <main className="flex min-h-screen items-center justify-center px-4 py-10">
+        <Card className="w-full max-w-md border-slate-200 shadow-sm">
+          <CardContent className="p-6 text-center">
+            <p className="text-sm font-semibold text-slate-950">Checking your session</p>
+            <p className="mt-1 text-sm text-slate-500">Please sign in before creating a company workspace.</p>
+          </CardContent>
+        </Card>
+      </main>
+    );
   }
 
   return (

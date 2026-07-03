@@ -200,18 +200,17 @@ async def _next_quotation_number(session: AsyncSession, company_id: UUID, year: 
     result = await session.execute(
         text(
             """
-            select quotation_number
-            from quotations
-            where company_id = :company_id
-              and quotation_number like :pattern
-            order by quotation_number desc
-            limit 1
+            insert into quotation_number_sequences (company_id, year, next_sequence)
+            values (:company_id, :year, 2)
+            on conflict (company_id, year) do update
+            set next_sequence = quotation_number_sequences.next_sequence + 1,
+                updated_at = now()
+            returning next_sequence - 1 as sequence
             """
         ),
-        {"company_id": company_id, "pattern": f"{prefix}%"},
+        {"company_id": company_id, "year": year},
     )
-    latest = result.scalar_one_or_none()
-    sequence = int(latest.rsplit("-", 1)[1]) + 1 if latest else 1
+    sequence = int(result.scalar_one())
     return f"{prefix}{sequence:04d}"
 
 
@@ -223,21 +222,16 @@ async def _project_quotation_identity(
     result = await session.execute(
         text(
             """
-            select quotation_number, max(version) as latest_version
+            select coalesce(max(version), 0) as latest_version
             from quotations
             where company_id = :company_id
               and project_id = :project_id
-            group by quotation_number
-            order by min(created_at) asc
-            limit 1
             """
         ),
         {"company_id": company_id, "project_id": project_id},
     )
-    existing = result.mappings().one_or_none()
-    if existing:
-        return existing["quotation_number"], int(existing["latest_version"]) + 1
-    return await _next_quotation_number(session, company_id, datetime.now().year), 1
+    latest_version = int(result.scalar_one() or 0)
+    return await _next_quotation_number(session, company_id, datetime.now().year), latest_version + 1
 
 
 async def _recalculate_quotation_totals(

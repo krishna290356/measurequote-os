@@ -1,7 +1,7 @@
 "use client";
 
-import { Download, ImageIcon, Search, Trash2, Upload, X } from "lucide-react";
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { Camera, Download, FolderPlus, ImageIcon, Search, Trash2, Upload, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 
 import { useCompany } from "@/components/company-provider";
 import { EmptyState } from "@/components/empty-state";
@@ -21,12 +21,35 @@ import {
   listSiteGalleryImages,
   siteGalleryCategories,
   uploadSiteGalleryImage,
+  validateSiteGalleryImage,
   type SiteGalleryCategory,
   type SiteGalleryImage,
 } from "@/lib/site-gallery";
 import { masterDataApi, type Client, type Project } from "@/lib/master-data-api";
 
 const allFilterValue = "all";
+const uncategorizedFolder = "Uncategorized";
+const defaultGalleryFolders = [
+  "Living Room",
+  "Kitchen",
+  "Bedroom",
+  "Before",
+  "After",
+  "Progress",
+  "Completed Work",
+  "Client Site Photos",
+  uncategorizedFolder,
+];
+
+type UploadResult = {
+  fileName: string;
+  status: "success" | "error";
+  message: string;
+};
+
+function normalizeFolderName(folder: string) {
+  return folder.trim().replace(/\s+/g, " ").slice(0, 60) || uncategorizedFolder;
+}
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" }).format(new Date(value));
@@ -96,8 +119,8 @@ function GalleryCard({
       </button>
       <CardContent className="space-y-4 p-4">
         <div>
-          <p className="truncate text-sm font-semibold text-slate-950">{project?.name ?? "Unknown project"}</p>
-          <p className="mt-1 truncate text-sm text-slate-500">{client?.name ?? "Unknown client"}</p>
+          <p className="truncate text-sm font-semibold text-slate-950">{project?.name ?? "Company Gallery"}</p>
+          <p className="mt-1 truncate text-sm text-slate-500">{client?.name ?? image.folder ?? uncategorizedFolder}</p>
         </div>
         <div className="flex items-center justify-between gap-3 text-xs text-slate-500">
           <span>{formatDate(image.created_at)}</span>
@@ -118,6 +141,8 @@ function GalleryCard({
 
 export default function SiteGalleryPage() {
   const { selectedCompanyId, isLoading: isCompanyLoading, error: companyError } = useCompany();
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const [clients, setClients] = useState<Client[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [images, setImages] = useState<SiteGalleryImage[]>([]);
@@ -128,8 +153,11 @@ export default function SiteGalleryPage() {
   const [categoryFilter, setCategoryFilter] = useState<typeof allFilterValue | SiteGalleryCategory>(allFilterValue);
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
   const [selectedProjectId, setSelectedProjectId] = useState("");
+  const [selectedFolder, setSelectedFolder] = useState(uncategorizedFolder);
+  const [customFolders, setCustomFolders] = useState<string[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<SiteGalleryCategory>("Progress Update");
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [uploadResults, setUploadResults] = useState<UploadResult[]>([]);
   const [selectedImage, setSelectedImage] = useState<SiteGalleryImage | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -139,6 +167,44 @@ export default function SiteGalleryPage() {
 
   const projectById = useMemo(() => new Map(projects.map((project) => [project.id, project])), [projects]);
   const clientById = useMemo(() => new Map(clients.map((client) => [client.id, client])), [clients]);
+  const folderOptions = useMemo(
+    () => [
+      ...new Set([
+        ...defaultGalleryFolders,
+        ...customFolders,
+        ...images.map((image) => image.folder ?? uncategorizedFolder),
+      ]),
+    ].sort((first, second) =>
+      first === uncategorizedFolder ? -1 : second === uncategorizedFolder ? 1 : first.localeCompare(second),
+    ),
+    [customFolders, images],
+  );
+
+  useEffect(() => {
+    if (!selectedCompanyId) {
+      setCustomFolders([]);
+      return;
+    }
+
+    const storedFolders = window.localStorage.getItem(`site-gallery-folders:${selectedCompanyId}`);
+    if (!storedFolders) {
+      setCustomFolders([]);
+      return;
+    }
+
+    try {
+      const parsed = JSON.parse(storedFolders) as unknown;
+      setCustomFolders(
+        Array.isArray(parsed)
+          ? parsed
+              .filter((folder): folder is string => typeof folder === "string")
+              .map(normalizeFolderName)
+          : [],
+      );
+    } catch {
+      setCustomFolders([]);
+    }
+  }, [selectedCompanyId]);
 
   async function loadGallery() {
     if (!selectedCompanyId) {
@@ -160,7 +226,7 @@ export default function SiteGalleryPage() {
       setProjects(nextProjects);
       setImages(nextImages);
       setSelectedProjectId((current) =>
-        nextProjects.some((project) => project.id === current) ? current : nextProjects[0]?.id ?? "",
+        nextProjects.some((project) => project.id === current) ? current : "",
       );
     } catch (caughtError) {
       setError(caughtError instanceof Error ? caughtError.message : "Unable to load Site Gallery.");
@@ -212,11 +278,12 @@ export default function SiteGalleryPage() {
     const normalizedSearch = search.trim().toLowerCase();
     return images
       .filter((image) => {
-        const project = projectById.get(image.project_id) ?? null;
-        const client = clientById.get(image.client_id) ?? null;
+        const project = image.project_id ? projectById.get(image.project_id) ?? null : null;
+        const client = image.client_id ? clientById.get(image.client_id) ?? null : null;
         const searchText = [
           image.image_name,
           image.category,
+          image.folder ?? uncategorizedFolder,
           project?.name ?? "",
           client?.name ?? "",
         ].join(" ").toLowerCase();
@@ -235,22 +302,76 @@ export default function SiteGalleryPage() {
       );
   }, [categoryFilter, clientById, clientFilter, images, projectById, projectFilter, search, sortOrder]);
 
-  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    setSelectedFile(event.target.files?.[0] ?? null);
-    setError(null);
+  function handleFiles(fileList: FileList | null, mode: "replace" | "append" = "replace") {
+    const incomingFiles = Array.from(fileList ?? []);
+    const validFiles: File[] = [];
+    const failedFiles: UploadResult[] = [];
+
+    incomingFiles.forEach((file) => {
+      try {
+        validateSiteGalleryImage(file);
+        validFiles.push(file);
+      } catch (caughtError) {
+        failedFiles.push({
+          fileName: file.name,
+          status: "error",
+          message: caughtError instanceof Error ? caughtError.message : "Unsupported image type.",
+        });
+      }
+    });
+
+    setSelectedFiles((current) => (mode === "append" ? [...current, ...validFiles] : validFiles));
+    setUploadResults(failedFiles);
+    setError(
+      failedFiles.length > 0
+        ? `${failedFiles.length} file${failedFiles.length === 1 ? "" : "s"} could not be selected.`
+        : null,
+    );
     setSuccessMessage(null);
+  }
+
+  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    handleFiles(event.target.files, "replace");
+  }
+
+  function handleCameraFileChange(event: ChangeEvent<HTMLInputElement>) {
+    handleFiles(event.target.files, "append");
+  }
+
+  function removeSelectedFile(indexToRemove: number) {
+    setSelectedFiles((current) => current.filter((_, index) => index !== indexToRemove));
+    setUploadResults([]);
+    setSuccessMessage(null);
+  }
+
+  function handleCreateFolder() {
+    const rawFolder = window.prompt("Create a Site Gallery folder", "");
+    if (!rawFolder?.trim() || !selectedCompanyId) {
+      return;
+    }
+
+    const folderName = normalizeFolderName(rawFolder);
+    const nextFolders = [...new Set([...customFolders, folderName])].sort((first, second) =>
+      first === uncategorizedFolder ? -1 : second === uncategorizedFolder ? 1 : first.localeCompare(second),
+    );
+
+    setCustomFolders(nextFolders);
+    window.localStorage.setItem(`site-gallery-folders:${selectedCompanyId}`, JSON.stringify(nextFolders));
+    setSelectedFolder(folderName);
+    setSuccessMessage(`Folder "${folderName}" is ready for uploads.`);
+    setError(null);
   }
 
   async function handleUpload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedCompanyId || !selectedProjectId || !selectedFile) {
-      setError("Select a project and an image before uploading.");
+    if (!selectedCompanyId || selectedFiles.length === 0) {
+      setError("Select at least one image before uploading.");
       return;
     }
 
-    const project = projectById.get(selectedProjectId);
-    if (!project) {
-      setError("Select a valid project before uploading.");
+    const project = selectedProjectId ? projectById.get(selectedProjectId) ?? null : null;
+    if (selectedProjectId && !project) {
+      setError("Select a valid project or leave project blank.");
       return;
     }
 
@@ -258,17 +379,52 @@ export default function SiteGalleryPage() {
     setUploadProgress(0);
     setError(null);
     setSuccessMessage(null);
+    setUploadResults([]);
+
+    const results: UploadResult[] = [];
+    const failedFiles: File[] = [];
+
     try {
-      await uploadSiteGalleryImage({
-        companyId: selectedCompanyId,
-        projectId: selectedProjectId,
-        clientId: project.client_id,
-        category: selectedCategory,
-        file: selectedFile,
-        onProgress: setUploadProgress,
-      });
-      setSelectedFile(null);
-      setSuccessMessage("Image uploaded to Site Gallery.");
+      for (let index = 0; index < selectedFiles.length; index += 1) {
+        const file = selectedFiles[index];
+        try {
+          await uploadSiteGalleryImage({
+            companyId: selectedCompanyId,
+            projectId: project?.id ?? null,
+            clientId: project?.client_id ?? null,
+            folder: selectedFolder,
+            category: selectedCategory,
+            file,
+            onProgress: (progress) => {
+              setUploadProgress(Math.round(((index + progress / 100) / selectedFiles.length) * 100));
+            },
+          });
+          results.push({ fileName: file.name, status: "success", message: "Uploaded" });
+        } catch (caughtError) {
+          failedFiles.push(file);
+          results.push({
+            fileName: file.name,
+            status: "error",
+            message: caughtError instanceof Error ? caughtError.message : "Upload failed.",
+          });
+        }
+      }
+
+      setUploadResults(results);
+      if (failedFiles.length === 0) {
+        setSelectedFiles([]);
+        if (imageInputRef.current) imageInputRef.current.value = "";
+        if (cameraInputRef.current) cameraInputRef.current.value = "";
+        setSuccessMessage(`Uploaded ${results.length} image${results.length === 1 ? "" : "s"} to Site Gallery.`);
+      } else {
+        setSelectedFiles(failedFiles);
+        setError(
+          `Uploaded ${results.length - failedFiles.length} image${
+            results.length - failedFiles.length === 1 ? "" : "s"
+          }; ${failedFiles.length} failed.`,
+        );
+      }
+
       await loadGallery();
     } catch (caughtError) {
       setError(caughtError instanceof Error ? caughtError.message : "Unable to upload gallery image.");
@@ -305,9 +461,8 @@ export default function SiteGalleryPage() {
     }
   }
 
-  const selectedProject = projectById.get(selectedProjectId) ?? null;
-  const selectedImageProject = selectedImage ? projectById.get(selectedImage.project_id) ?? null : null;
-  const selectedImageClient = selectedImage ? clientById.get(selectedImage.client_id) ?? null : null;
+  const selectedImageProject = selectedImage?.project_id ? projectById.get(selectedImage.project_id) ?? null : null;
+  const selectedImageClient = selectedImage?.client_id ? clientById.get(selectedImage.client_id) ?? null : null;
 
   return (
     <div className="mq-page">
@@ -345,52 +500,131 @@ export default function SiteGalleryPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleUpload} className="grid gap-4 lg:grid-cols-[1fr_220px_220px_auto] lg:items-end">
-              <label className="space-y-1.5">
-                <span className="text-sm font-semibold text-slate-700">Image file</span>
-                <input
-                  type="file"
-                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                  onChange={handleFileChange}
-                  className="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm shadow-slate-950/[0.02] file:mr-4 file:rounded-lg file:border-0 file:bg-slate-950 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
-                />
-              </label>
-              <SelectField
-                label="Project"
-                value={selectedProjectId}
-                onChange={(event) => setSelectedProjectId(event.target.value)}
-                disabled={projects.length === 0 || isLoading}
-              >
-                {projects.length === 0 ? (
-                  <option value="">No projects available</option>
-                ) : (
-                  projects.map((project) => (
+            <form onSubmit={handleUpload} className="space-y-5">
+              <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+                <label className="space-y-1.5">
+                  <span className="text-sm font-semibold text-slate-700">Image picker</span>
+                  <input
+                    ref={imageInputRef}
+                    type="file"
+                    multiple
+                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                    onChange={handleFileChange}
+                    className="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm shadow-slate-950/[0.02] file:mr-4 file:rounded-lg file:border-0 file:bg-slate-950 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                  />
+                </label>
+                <div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-11 w-full justify-center lg:w-auto"
+                    onClick={() => cameraInputRef.current?.click()}
+                  >
+                    <Camera className="mr-2 h-4 w-4" />
+                    Take Photo
+                  </Button>
+                  <input
+                    ref={cameraInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handleCameraFileChange}
+                    className="hidden"
+                  />
+                </div>
+              </div>
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_220px_auto_220px_auto] xl:items-end">
+                <SelectField
+                  label="Optional Project"
+                  value={selectedProjectId}
+                  onChange={(event) => setSelectedProjectId(event.target.value)}
+                  disabled={isLoading}
+                >
+                  <option value="">No project / company-level image</option>
+                  {projects.map((project) => (
                     <option key={project.id} value={project.id}>
                       {project.name}
                     </option>
-                  ))
-                )}
-              </SelectField>
-              <SelectField
-                label="Category"
-                value={selectedCategory}
-                onChange={(event) => setSelectedCategory(event.target.value as SiteGalleryCategory)}
-              >
-                {siteGalleryCategories.map((category) => (
-                  <option key={category} value={category}>
-                    {category}
-                  </option>
-                ))}
-              </SelectField>
-              <Button type="submit" disabled={isUploading || !selectedFile || !selectedProject}>
-                <Upload className="mr-2 h-4 w-4" />
-                {isUploading ? "Uploading..." : "Upload Image"}
-              </Button>
+                  ))}
+                </SelectField>
+                <SelectField
+                  label="Folder"
+                  value={selectedFolder}
+                  onChange={(event) => setSelectedFolder(normalizeFolderName(event.target.value))}
+                >
+                  {folderOptions.map((folder) => (
+                    <option key={folder} value={folder}>
+                      {folder}
+                    </option>
+                  ))}
+                </SelectField>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11 w-full justify-center"
+                  onClick={handleCreateFolder}
+                >
+                  <FolderPlus className="mr-2 h-4 w-4" />
+                  Create Folder
+                </Button>
+                <SelectField
+                  label="Category"
+                  value={selectedCategory}
+                  onChange={(event) => setSelectedCategory(event.target.value as SiteGalleryCategory)}
+                >
+                  {siteGalleryCategories.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </SelectField>
+                <Button type="submit" className="h-11 w-full justify-center" disabled={isUploading || selectedFiles.length === 0}>
+                  <Upload className="mr-2 h-4 w-4" />
+                  {isUploading ? "Uploading..." : "Upload Images"}
+                </Button>
+              </div>
             </form>
-            {selectedFile ? (
-              <p className="mt-3 text-sm text-slate-500">
-                Selected: {selectedFile.name} · {formatFileSize(selectedFile.size)}
-              </p>
+            {selectedFiles.length > 0 ? (
+              <div className="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
+                <p className="text-sm font-semibold text-slate-800">
+                  {selectedFiles.length} image{selectedFiles.length === 1 ? "" : "s"} selected
+                </p>
+                <div className="mt-3 grid gap-2 md:grid-cols-2">
+                  {selectedFiles.map((file, index) => (
+                    <div
+                      key={`${file.name}-${file.lastModified}-${index}`}
+                      className="flex min-w-0 items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2 text-sm"
+                    >
+                      <span className="min-w-0 truncate text-slate-700">
+                        {file.name} · {formatFileSize(file.size)}
+                      </span>
+                      <button
+                        type="button"
+                        className="shrink-0 text-xs font-semibold text-slate-500 hover:text-red-600"
+                        onClick={() => removeSelectedFile(index)}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+            {uploadResults.length > 0 ? (
+              <div className="mt-4 grid gap-2">
+                {uploadResults.map((result) => (
+                  <div
+                    key={`${result.fileName}-${result.status}-${result.message}`}
+                    className={`rounded-xl border px-3 py-2 text-sm ${
+                      result.status === "success"
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                        : "border-red-200 bg-red-50 text-red-700"
+                    }`}
+                  >
+                    <span className="font-semibold">{result.fileName}</span>: {result.message}
+                  </div>
+                ))}
+              </div>
             ) : null}
             {isUploading ? (
               <div className="mt-4 rounded-full bg-slate-100">
@@ -463,7 +697,7 @@ export default function SiteGalleryPage() {
           title="No site images yet"
           description="Upload before photos, progress updates, finished project shots, and portfolio images."
           action="Choose image"
-          onAction={() => window.document.querySelector<HTMLInputElement>('input[type="file"]')?.click()}
+          onAction={() => imageInputRef.current?.click()}
         />
       ) : null}
 
@@ -488,8 +722,8 @@ export default function SiteGalleryPage() {
               key={image.id}
               image={image}
               imageUrl={imageUrls[image.id]}
-              project={projectById.get(image.project_id) ?? null}
-              client={clientById.get(image.client_id) ?? null}
+              project={image.project_id ? projectById.get(image.project_id) ?? null : null}
+              client={image.client_id ? clientById.get(image.client_id) ?? null : null}
               onOpen={() => setSelectedImage(image)}
               onDownload={() => void handleDownload(image)}
               onDelete={() => void handleDelete(image)}
@@ -505,7 +739,9 @@ export default function SiteGalleryPage() {
               <div>
                 <p className="text-base font-semibold text-slate-950">{selectedImage.image_name}</p>
                 <p className="mt-1 text-sm text-slate-500">
-                  {selectedImageProject?.name ?? "Unknown project"} · {selectedImageClient?.name ?? "Unknown client"} · {formatDate(selectedImage.created_at)}
+                  {selectedImageProject?.name ?? "Company Gallery"} ·{" "}
+                  {selectedImageClient?.name ?? selectedImage.folder ?? uncategorizedFolder} ·{" "}
+                  {formatDate(selectedImage.created_at)}
                 </p>
               </div>
               <div className="flex gap-2">

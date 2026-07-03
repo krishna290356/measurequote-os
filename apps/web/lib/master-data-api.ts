@@ -9,9 +9,11 @@ export type Company = {
   legal_name: string | null;
   email: string | null;
   phone: string | null;
+  website: string | null;
   address: string | null;
-  tax_label: string | null;
+  gst_number: string | null;
   logo_url: string | null;
+  digital_seal_url: string | null;
   default_unit_system: UnitSystem;
   currency_code: string;
   created_at: string;
@@ -61,9 +63,11 @@ export type CompanyPayload = {
   legal_name?: string | null;
   email?: string | null;
   phone?: string | null;
+  website?: string | null;
   address?: string | null;
-  tax_label?: string | null;
+  gst_number?: string | null;
   logo_url?: string | null;
+  digital_seal_url?: string | null;
   default_unit_system?: UnitSystem;
   currency_code?: string;
 };

@@ -30,9 +30,11 @@ create table companies (
   legal_name text,
   email text,
   phone text,
+  website text,
   address text,
-  tax_label text,
+  gst_number text,
   logo_url text,
+  digital_seal_url text,
   default_unit_system unit_system not null default 'metric',
   currency_code char(3) not null default 'INR',
   created_at timestamptz not null default now(),
@@ -220,6 +222,14 @@ create table quotation_lines (
   sort_order integer not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
+);
+
+create table quotation_number_sequences (
+  company_id uuid not null references companies(id) on delete cascade,
+  year integer not null check (year >= 2000),
+  next_sequence integer not null default 1 check (next_sequence > 0),
+  updated_at timestamptz not null default now(),
+  primary key (company_id, year)
 );
 
 create table variation_orders (
