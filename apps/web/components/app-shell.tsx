@@ -24,6 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const isPublicRoute = publicRoutes.includes(pathname);
   const isOnboardingRoute = pathname === onboardingRoute;
+  const showCommandHeader = pathname === "/";
 
   useEffect(() => {
     if (isAuthLoading) {
@@ -169,141 +170,145 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="lg:pl-[272px]">
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-sm shadow-slate-950/[0.03] backdrop-blur md:hidden">
-          <div className="space-y-4 px-4 py-4">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-slate-950 text-sm font-bold text-white shadow-lg shadow-slate-950/15">
-                  MQ
+        {showCommandHeader ? (
+          <>
+            <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-sm shadow-slate-950/[0.03] backdrop-blur md:hidden">
+              <div className="space-y-4 px-4 py-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-slate-950 text-sm font-bold text-white shadow-lg shadow-slate-950/15">
+                      MQ
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold tracking-[-0.01em] text-slate-950">MeasureQuote OS</p>
+                      <p className="truncate text-xs text-slate-500">Interior estimation suite</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Toggle mobile navigation"
+                    aria-expanded={isMobileMenuOpen}
+                    onClick={() => setIsMobileMenuOpen((current) => !current)}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-700 shadow-sm"
+                  >
+                    {isMobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+                  </button>
                 </div>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold tracking-[-0.01em] text-slate-950">MeasureQuote OS</p>
-                  <p className="truncate text-xs text-slate-500">Interior estimation suite</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                aria-label="Toggle mobile navigation"
-                aria-expanded={isMobileMenuOpen}
-                onClick={() => setIsMobileMenuOpen((current) => !current)}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-700 shadow-sm"
-              >
-                {isMobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-              </button>
-            </div>
 
-            {isMobileMenuOpen ? (
-              <nav className="grid gap-2 rounded-3xl border border-slate-200 bg-slate-50/80 p-2">
-                {navigationItems.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                {isMobileMenuOpen ? (
+                  <nav className="grid gap-2 rounded-3xl border border-slate-200 bg-slate-50/80 p-2">
+                    {navigationItems.map((item) => {
+                      const Icon = item.icon;
+                      const isActive = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
 
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setIsMobileMenuOpen(false)}
-                      className={cn(
-                        "flex min-h-11 items-center gap-3 rounded-2xl px-3 text-sm font-semibold text-slate-600",
-                        isActive && "bg-white text-slate-950 shadow-sm",
-                      )}
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          onClick={() => setIsMobileMenuOpen(false)}
+                          className={cn(
+                            "flex min-h-11 items-center gap-3 rounded-2xl px-3 text-sm font-semibold text-slate-600",
+                            isActive && "bg-white text-slate-950 shadow-sm",
+                          )}
+                        >
+                          <Icon className="h-4 w-4" />
+                          <span className="truncate">{item.title}</span>
+                        </Link>
+                      );
+                    })}
+                  </nav>
+                ) : null}
+
+                <div className="space-y-3">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <Input className="h-11 rounded-2xl pl-9" placeholder="Search clients, projects, quotations..." />
+                  </div>
+                  <div className="flex min-h-11 items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 shadow-sm">
+                    <Building2 className="h-4 w-4 shrink-0 text-slate-400" />
+                    <select
+                      className="min-w-0 flex-1 bg-transparent text-sm font-medium text-slate-700 outline-none"
+                      value={selectedCompanyId ?? ""}
+                      disabled={isLoading || companies.length === 0}
+                      onChange={(event) => selectCompany(event.target.value)}
+                      aria-label="Select company"
                     >
-                      <Icon className="h-4 w-4" />
-                      <span className="truncate">{item.title}</span>
-                    </Link>
-                  );
-                })}
-              </nav>
-            ) : null}
-
-            <div className="space-y-3">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <Input className="h-11 rounded-2xl pl-9" placeholder="Search clients, projects, quotations..." />
-              </div>
-              <div className="flex min-h-11 items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 shadow-sm">
-                <Building2 className="h-4 w-4 shrink-0 text-slate-400" />
-                <select
-                  className="min-w-0 flex-1 bg-transparent text-sm font-medium text-slate-700 outline-none"
-                  value={selectedCompanyId ?? ""}
-                  disabled={isLoading || companies.length === 0}
-                  onChange={(event) => selectCompany(event.target.value)}
-                  aria-label="Select company"
-                >
-                  {companies.length === 0 ? (
-                    <option value="">{error ? "Company load failed" : "No companies"}</option>
-                  ) : (
-                    companies.map((company) => (
-                      <option key={company.id} value={company.id}>
-                        {company.name}
-                      </option>
-                    ))
-                  )}
-                </select>
-              </div>
-              <div className="grid grid-cols-[1fr_minmax(0,1fr)_auto] gap-2">
-                <Button variant="outline" size="sm" className="h-11 rounded-2xl" asChild>
-                  <Link href="/projects">New project</Link>
-                </Button>
-                <div className="flex min-w-0 items-center justify-center rounded-2xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-sm">
-                  <span className="truncate">{user.email ?? "Signed in"}</span>
-                </div>
-                <Button variant="ghost" size="sm" className="h-11 rounded-2xl px-3" onClick={() => void handleLogout()}>
-                  <LogOut className="h-4 w-4" />
-                  <span className="sr-only">Logout</span>
-                </Button>
-              </div>
-            </div>
-          </div>
-        </header>
-
-        <header className="sticky top-0 z-20 hidden border-b border-slate-200 bg-white/90 backdrop-blur md:block">
-          <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-1 items-center gap-3">
-              <div className="lg:hidden">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-950 text-xs font-bold text-white">
-                  MQ
+                      {companies.length === 0 ? (
+                        <option value="">{error ? "Company load failed" : "No companies"}</option>
+                      ) : (
+                        companies.map((company) => (
+                          <option key={company.id} value={company.id}>
+                            {company.name}
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  </div>
+                  <div className="grid grid-cols-[1fr_minmax(0,1fr)_auto] gap-2">
+                    <Button variant="outline" size="sm" className="h-11 rounded-2xl" asChild>
+                      <Link href="/projects">New project</Link>
+                    </Button>
+                    <div className="flex min-w-0 items-center justify-center rounded-2xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-sm">
+                      <span className="truncate">{user.email ?? "Signed in"}</span>
+                    </div>
+                    <Button variant="ghost" size="sm" className="h-11 rounded-2xl px-3" onClick={() => void handleLogout()}>
+                      <LogOut className="h-4 w-4" />
+                      <span className="sr-only">Logout</span>
+                    </Button>
+                  </div>
                 </div>
               </div>
-              <div className="relative hidden max-w-md flex-1 md:block">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <Input className="pl-9" placeholder="Search clients, projects, quotations..." />
+            </header>
+
+            <header className="sticky top-0 z-20 hidden border-b border-slate-200 bg-white/90 backdrop-blur md:block">
+              <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+                <div className="flex flex-1 items-center gap-3">
+                  <div className="lg:hidden">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-950 text-xs font-bold text-white">
+                      MQ
+                    </div>
+                  </div>
+                  <div className="relative hidden max-w-md flex-1 md:block">
+                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <Input className="pl-9" placeholder="Search clients, projects, quotations..." />
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 shadow-sm sm:flex">
+                    <Building2 className="h-4 w-4 text-slate-400" />
+                    <select
+                      className="max-w-48 bg-transparent text-sm font-medium text-slate-700 outline-none"
+                      value={selectedCompanyId ?? ""}
+                      disabled={isLoading || companies.length === 0}
+                      onChange={(event) => selectCompany(event.target.value)}
+                      aria-label="Select company"
+                    >
+                      {companies.length === 0 ? (
+                        <option value="">{error ? "Company load failed" : "No companies"}</option>
+                      ) : (
+                        companies.map((company) => (
+                          <option key={company.id} value={company.id}>
+                            {company.name}
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  </div>
+                  <Button variant="outline" size="sm">
+                    New project
+                  </Button>
+                  <div className="hidden rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm md:block">
+                    {user.email ?? "Signed in"}
+                  </div>
+                  <Button variant="ghost" size="sm" onClick={() => void handleLogout()}>
+                    <LogOut className="mr-2 h-4 w-4" />
+                    Logout
+                  </Button>
+                </div>
               </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 shadow-sm sm:flex">
-                <Building2 className="h-4 w-4 text-slate-400" />
-                <select
-                  className="max-w-48 bg-transparent text-sm font-medium text-slate-700 outline-none"
-                  value={selectedCompanyId ?? ""}
-                  disabled={isLoading || companies.length === 0}
-                  onChange={(event) => selectCompany(event.target.value)}
-                  aria-label="Select company"
-                >
-                  {companies.length === 0 ? (
-                    <option value="">{error ? "Company load failed" : "No companies"}</option>
-                  ) : (
-                    companies.map((company) => (
-                      <option key={company.id} value={company.id}>
-                        {company.name}
-                      </option>
-                    ))
-                  )}
-                </select>
-              </div>
-              <Button variant="outline" size="sm">
-                New project
-              </Button>
-              <div className="hidden rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 shadow-sm md:block">
-                {user.email ?? "Signed in"}
-              </div>
-              <Button variant="ghost" size="sm" onClick={() => void handleLogout()}>
-                <LogOut className="mr-2 h-4 w-4" />
-                Logout
-              </Button>
-            </div>
-          </div>
-        </header>
+            </header>
+          </>
+        ) : null}
 
         <main className="px-4 pb-28 pt-5 sm:px-6 md:py-6 lg:px-8">{children}</main>
       </div>

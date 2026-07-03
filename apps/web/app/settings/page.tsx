@@ -199,7 +199,7 @@ export default function SettingsPage() {
       <PageHeader
         eyebrow="Settings"
         title="Company setup"
-        description="Create and update company records using the FastAPI companies API."
+        description="Set up your company profile, branding, defaults, and quotation details."
         action="New company"
         onAction={openCreateModal}
       />
@@ -223,7 +223,7 @@ export default function SettingsPage() {
         <Card>
           <CardHeader>
             <CardTitle>Selected company</CardTitle>
-            <CardDescription>The selected company scopes client, project, and room calls.</CardDescription>
+            <CardDescription>Your active workspace for clients, projects, and rooms.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             <div className="flex items-center gap-4">
@@ -280,7 +280,7 @@ export default function SettingsPage() {
         <Card>
           <CardHeader>
             <CardTitle>Measurement defaults</CardTitle>
-            <CardDescription>Company-level defaults remain editable per measurement row.</CardDescription>
+            <CardDescription>These defaults help keep your quotations consistent.</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
             <div className="rounded-lg border bg-slate-50 p-4">
@@ -301,7 +301,7 @@ export default function SettingsPage() {
             </div>
             <div className="rounded-lg border bg-slate-50 p-4">
               <p className="text-sm font-medium text-slate-950">PDF style</p>
-              <p className="mt-1 text-sm text-slate-500">Backend generated</p>
+              <p className="mt-1 text-sm text-slate-500">Professional quotation PDF</p>
             </div>
           </CardContent>
         </Card>

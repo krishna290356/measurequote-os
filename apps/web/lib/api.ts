@@ -49,7 +49,7 @@ function getApiErrorMessage(payload: unknown, status: number) {
     return payload;
   }
 
-  return `API request failed with status ${status}`;
+  return `Unable to complete request. Please try again. (${status})`;
 }
 
 function buildUrl(path: string, query?: Record<string, QueryValue>) {

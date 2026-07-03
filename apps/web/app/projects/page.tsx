@@ -205,7 +205,7 @@ export default function ProjectsPage() {
       <PageHeader
         eyebrow="Projects"
         title="Project pipeline"
-        description="List, create, and edit projects using the company-scoped FastAPI endpoints."
+        description="Create and manage interior projects from measurement to quotation."
         action="New project"
         onAction={openCreateModal}
       />
@@ -243,13 +243,59 @@ export default function ProjectsPage() {
         />
       ) : null}
       {!isLoading && projects.length > 0 ? (
-        <DataTable columns={columns} data={projects} getRowKey={(project) => project.id} />
+        <>
+          <div className="space-y-2 md:hidden">
+            {projects.map((project) => (
+              <div
+                key={project.id}
+                className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm shadow-slate-950/[0.03]"
+              >
+                <div className="grid grid-cols-[minmax(0,1.1fr)_minmax(0,0.8fr)_minmax(0,1fr)_auto] items-center gap-2">
+                  <p className="min-w-0 truncate text-sm font-semibold text-slate-950">
+                    {project.name}
+                  </p>
+                  <p className="min-w-0 truncate text-xs text-slate-600">
+                    {clientNameById.get(project.client_id) ?? "Unknown client"}
+                  </p>
+                  <p className="min-w-0 truncate text-xs text-slate-500">
+                    {project.site_address ?? "-"}
+                  </p>
+                  <StatusBadge status={project.status} />
+                </div>
+                <div className="mt-2 flex items-center gap-2 border-t border-slate-100 pt-2">
+                  <Button variant="outline" size="sm" className="h-8 flex-1 px-2 text-xs" asChild>
+                    <Link href={`/projects/${project.id}`}>Open</Link>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 flex-1 px-2 text-xs"
+                    onClick={() => openEditModal(project)}
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 flex-1 px-2 text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
+                    onClick={() => openDeleteModal(project)}
+                  >
+                    Delete
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden md:block">
+            <DataTable columns={columns} data={projects} getRowKey={(project) => project.id} />
+          </div>
+        </>
       ) : null}
 
       <FormModal
         open={modalMode !== null}
         title={modalTitle}
-        description="Project details are saved directly to the backend."
+        description="Capture project scope, client, site details, and current stage."
         submitLabel={modalMode === "edit" ? "Save changes" : "Create project"}
         isSubmitting={isSubmitting}
         onClose={() => setModalMode(null)}

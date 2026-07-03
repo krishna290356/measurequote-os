@@ -2,6 +2,32 @@
 
 ## 2026-07-03
 
+### Workspace Header Visibility Cleanup
+
+- Removed the visual Project Workspace workflow/progress stepper section for Measurements, BOQ, Quotation, PDF, and Approved/Completed.
+- Changed the shared command header so it renders only on the Dashboard route and is hidden on Clients, Projects, Site Gallery, Settings, Project Workspace, and other non-dashboard pages.
+- Kept desktop sidebar navigation, mobile bottom navigation, page-specific headers, project/client functionality, backend logic, API calls, routing targets, authentication, calculations, BOQ, quotations, and PDFs unchanged.
+- Validation: ran `tsc --noEmit` for the frontend successfully.
+- Testing instructions: open Dashboard and confirm the full command header appears; open Clients, Projects, Site Gallery, Settings, and Project Workspace and confirm the shared command header is hidden; open Project Workspace and confirm the workflow stepper is gone while action buttons remain.
+
+### Mobile Compact Layout Refinements
+
+- Redesigned the Projects page mobile list into compact row cards that show project name, client, site, status, and a compact actions row without repeated field labels.
+- Redesigned Project Workspace Rooms and standalone Rooms mobile lists into compact row cards with room name, level, sort order, updated date, optional notes, and existing actions where available.
+- Reduced only mobile Project Workspace header padding, gaps, title sizing, workflow padding, and action button heights while keeping every existing button visible.
+- Hid Project Workspace quotation version history and status workflow panels below the `md` breakpoint only.
+- Kept desktop/tablet layouts, backend logic, API calls, routing, state management, calculations, BOQ, quotations, PDFs, authentication, and business logic unchanged.
+- Validation: ran `tsc --noEmit` for the frontend successfully.
+- Testing instructions: inspect `/projects`, `/rooms`, and `/projects/{projectId}` below 768px; confirm Projects and Rooms cards are compact; confirm workspace header is shorter; confirm quotation Version history and Status workflow are hidden only on mobile; recheck desktop/tablet widths remain unchanged.
+
+### Clients Mobile Compact List
+
+- Redesigned only the Clients page mobile list to use compact single-row client cards with avatar, name, address, phone, email, status, edit, and archive/delete-style icon actions.
+- Removed repeated mobile field labels from each client card and added truncation for long addresses and emails to avoid wrapping and excessive vertical scrolling.
+- Kept desktop/tablet DataTable layout, API calls, CRUD behavior, search/filter/pagination assumptions, routing, state management, and backend logic unchanged.
+- Validation: ran `tsc --noEmit` for the frontend successfully.
+- Testing instructions: open `/clients` below 768px width and confirm each client appears as a compact row; verify edit and archive actions still work; open desktop width and confirm the table layout is unchanged.
+
 ### Quotation PDF Visual Refinement
 
 - Increased quotation PDF header logo bounds by roughly 25% while preserving the existing header structure.

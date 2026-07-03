@@ -233,7 +233,7 @@ export function ProjectBulkMeasurementModal({
                 Add Multiple Measurements
               </h2>
               <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-500">
-                Create wall, ceiling, flooring, panel, and deduction rows for the selected room using the existing measurement API.
+                Create wall, ceiling, flooring, panel, and deduction rows for the selected room.
               </p>
             </div>
             <div className="rounded-2xl border border-blue-100 bg-white px-4 py-3 text-sm shadow-sm">

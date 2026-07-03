@@ -124,14 +124,6 @@ export function ProjectWorkspace() {
     return { boqAmount, quotationValue };
   }, [boqItems, quotations]);
 
-  const workflowSteps = [
-    { label: "Measurements", active: measurements.length > 0 },
-    { label: "BOQ", active: boqItems.length > 0 },
-    { label: "Quotation", active: quotations.length > 0 },
-    { label: "PDF", active: Boolean(latestQuotation?.pdf_url) },
-    { label: "Approved/Completed", active: project?.status === "approved" || project?.status === "completed" },
-  ];
-
   const filteredMeasurements = useMemo(() => {
     const normalizedSearch = measurementSearch.trim().toLowerCase();
 
@@ -937,7 +929,6 @@ export function ProjectWorkspace() {
         roomsCount={rooms.length}
         boqCount={boqItems.length}
         latestQuotation={latestQuotation}
-        workflowSteps={workflowSteps}
         busyAction={busyAction}
         onAddRoom={() => { setActiveTab("rooms"); setRoomModalMode("create"); }}
         onAddMeasurement={() => { setActiveTab("measurements"); setMeasurementModalMode("create"); }}

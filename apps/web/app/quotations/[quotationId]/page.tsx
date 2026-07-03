@@ -376,7 +376,7 @@ export default function QuotationDetailPage() {
               <Card>
                 <CardHeader>
                   <CardTitle>Totals</CardTitle>
-                  <CardDescription>Backend-calculated quotation amounts.</CardDescription>
+                  <CardDescription>Quotation totals based on the selected line items.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-1">
                   <MoneyRow label="Line quantity" value={formatQuantity(lineTotals.quantity)} />
@@ -420,7 +420,7 @@ export default function QuotationDetailPage() {
       <FormModal
         open={isUpdateOpen}
         title="Update quotation"
-        description="Changing discount or tax recalculates totals in the backend."
+        description="Changing discount or tax updates the quotation totals."
         submitLabel="Save quotation"
         isSubmitting={isSubmitting}
         onClose={() => setIsUpdateOpen(false)}

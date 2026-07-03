@@ -251,7 +251,7 @@ export default function DashboardPage() {
       {dashboardData?.unavailable.length ? (
         <Card className="border-amber-200 bg-amber-50">
           <CardContent className="p-4 text-sm font-medium text-amber-800">
-            Some dashboard sections are using graceful fallbacks because these API calls failed:{" "}
+            Some dashboard sections could not refresh right now:{" "}
             {Array.from(new Set(dashboardData.unavailable)).join(", ")}.
           </CardContent>
         </Card>

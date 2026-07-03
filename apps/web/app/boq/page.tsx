@@ -359,7 +359,7 @@ export default function BoqPage() {
     setSuccessMessage(null);
     try {
       await boqApi.update(selectedCompanyId, selectedProjectId, item.id, payload);
-      setSuccessMessage("BOQ item saved. Amount was recalculated by the backend.");
+      setSuccessMessage("BOQ item saved. Amount updated automatically.");
       await loadBoqWorkspace(selectedProjectId);
     } catch (caughtError) {
       setError(caughtError instanceof Error ? caughtError.message : "Unable to update BOQ item.");

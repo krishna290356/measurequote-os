@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { Pencil, Trash2 } from "lucide-react";
 
 import { DataTable, type DataTableColumn } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
@@ -17,6 +18,17 @@ import { masterDataApi, type Client, type ClientPayload } from "@/lib/master-dat
 function optionalValue(value: FormDataEntryValue | null) {
   const text = String(value ?? "").trim();
   return text.length > 0 ? text : null;
+}
+
+function clientInitials(name: string) {
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
+
+  return initials || "C";
 }
 
 export default function ClientsPage() {
@@ -158,7 +170,7 @@ export default function ClientsPage() {
       <PageHeader
         eyebrow="Clients"
         title="Client management"
-        description="List, create, edit, and archive clients using the FastAPI master data endpoints."
+        description="Manage client details, contact information, and project relationships in one place."
         action="Add client"
         onAction={openCreateModal}
       />
@@ -182,13 +194,76 @@ export default function ClientsPage() {
         />
       ) : null}
       {!isLoading && clients.length > 0 ? (
-        <DataTable columns={columns} data={clients} getRowKey={(client) => client.id} />
+        <>
+          <div className="space-y-2 md:hidden">
+            {clients.map((client) => (
+              <div
+                key={client.id}
+                className="grid grid-cols-[auto_minmax(0,1fr)_minmax(4.75rem,0.75fr)_auto] items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm shadow-slate-950/[0.03]"
+              >
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-950 text-xs font-bold text-white shadow-sm">
+                  {clientInitials(client.name)}
+                </div>
+
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-950">{client.name}</p>
+                  <p className="truncate text-xs text-slate-500">
+                    {client.billing_address ?? "No billing address"}
+                  </p>
+                </div>
+
+                <div className="min-w-0 text-right">
+                  <p className="truncate text-xs font-medium text-slate-700">{client.phone ?? "-"}</p>
+                  <p className="truncate text-[0.7rem] text-slate-500">{client.email ?? "-"}</p>
+                </div>
+
+                <div className="flex shrink-0 flex-col items-end gap-1.5">
+                  {client.archived_at ? (
+                    <Badge className="px-2 py-0.5 text-[0.65rem] bg-slate-100 text-slate-500">
+                      Archived
+                    </Badge>
+                  ) : (
+                    <Badge className="px-2 py-0.5 text-[0.65rem] border-emerald-200 bg-emerald-50 text-emerald-700">
+                      Active
+                    </Badge>
+                  )}
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 rounded-full text-slate-600 hover:bg-slate-100 hover:text-slate-950"
+                      aria-label={`Edit ${client.name}`}
+                      onClick={() => openEditModal(client)}
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 rounded-full text-red-500 hover:bg-red-50 hover:text-red-600"
+                      aria-label={`Archive ${client.name}`}
+                      disabled={Boolean(client.archived_at)}
+                      onClick={() => {
+                        void archiveClient(client);
+                      }}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden md:block">
+            <DataTable columns={columns} data={clients} getRowKey={(client) => client.id} />
+          </div>
+        </>
       ) : null}
 
       <FormModal
         open={modalMode !== null}
         title={modalTitle}
-        description="Client details are saved directly to the backend."
+        description="Keep client contact and billing details ready for every project."
         submitLabel={modalMode === "edit" ? "Save changes" : "Create client"}
         isSubmitting={isSubmitting}
         onClose={() => setModalMode(null)}

@@ -254,7 +254,7 @@ function TemplatePickerModal({
         <div className="border-b p-6">
           <h2 className="text-lg font-semibold text-slate-950">Add from Template</h2>
           <p className="mt-1 text-sm text-slate-500">
-            Create common room records and optional measurement rows using existing APIs.
+            Create common room records and optional measurement rows from ready-made templates.
           </p>
         </div>
         <div className="max-h-[70vh] overflow-y-auto p-6">
@@ -422,7 +422,7 @@ export function ProjectWorkspaceModals({
         <RoomFields room={editingRoom} />
       </FormModal>
 
-      <FormModal open={measurementModalMode !== null} title={measurementModalMode === "edit" ? "Edit measurement" : "Add measurement"} description="Calculated quantities are saved by the backend measurement engine." submitLabel={measurementModalMode === "edit" ? "Save measurement" : "Add measurement"} isSubmitting={isSubmitting} onClose={onMeasurementClose} onSubmit={onMeasurementSubmit}>
+      <FormModal open={measurementModalMode !== null} title={measurementModalMode === "edit" ? "Edit measurement" : "Add measurement"} description="Calculated quantities are saved with this measurement." submitLabel={measurementModalMode === "edit" ? "Save measurement" : "Add measurement"} isSubmitting={isSubmitting} onClose={onMeasurementClose} onSubmit={onMeasurementSubmit}>
         <MeasurementFields measurement={measurementModalMode === "edit" ? selectedMeasurement : null} />
       </FormModal>
 
@@ -430,7 +430,7 @@ export function ProjectWorkspaceModals({
         <DeductionFields deduction={deductionModalMode === "edit" ? editingDeduction : null} measurement={selectedMeasurement} />
       </FormModal>
 
-      <FormModal open={editingBoqItem !== null} title="Edit BOQ item" description="The backend recalculates amount when quantity or rate changes." submitLabel="Save BOQ item" isSubmitting={isSubmitting} onClose={onBoqClose} onSubmit={onBoqSubmit}>
+      <FormModal open={editingBoqItem !== null} title="Edit BOQ item" description="Amount updates when quantity or rate changes." submitLabel="Save BOQ item" isSubmitting={isSubmitting} onClose={onBoqClose} onSubmit={onBoqSubmit}>
         <BoqEditFields item={editingBoqItem} />
       </FormModal>
 

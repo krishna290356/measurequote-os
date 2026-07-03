@@ -571,7 +571,7 @@ export default function MeasurementsPage() {
       <PageHeader
         eyebrow="Measurements"
         title="Room-wise measurement rows"
-        description="Capture room measurements, deductions, calculated quantities, and audit history from the backend engine."
+        description="Capture room measurements, deductions, calculated quantities, and change history."
         action="Create measurement"
         onAction={() => setMeasurementModalMode("create")}
       />
@@ -690,7 +690,7 @@ export default function MeasurementsPage() {
               <CardHeader className="flex flex-row items-start justify-between gap-4">
                 <div>
                   <CardTitle>Deductions</CardTitle>
-                  <CardDescription>Add or edit deductions, then the backend recalculates final quantity.</CardDescription>
+                  <CardDescription>Add or edit deductions, then final quantities update automatically.</CardDescription>
                 </div>
                 <Button
                   size="sm"
@@ -777,7 +777,7 @@ export default function MeasurementsPage() {
       <FormModal
         open={measurementModalMode !== null}
         title={measurementModalMode === "edit" ? "Edit measurement row" : "Create measurement row"}
-        description="The backend calculates base, deduction, and final quantities after save."
+        description="Base, deduction, and final quantities are calculated after save."
         submitLabel={measurementModalMode === "edit" ? "Save measurement" : "Create measurement"}
         isSubmitting={isSubmitting}
         onClose={() => setMeasurementModalMode(null)}

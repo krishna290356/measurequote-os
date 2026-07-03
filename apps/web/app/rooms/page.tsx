@@ -10,6 +10,7 @@ import { FormModal } from "@/components/form-modal";
 import { SelectField, TextareaField, TextField } from "@/components/form-fields";
 import { LoadingState } from "@/components/loading-state";
 import { PageHeader } from "@/components/page-header";
+import { shortDate } from "@/components/project-workspace/project-workspace-utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { masterDataApi, type Project, type Room, type RoomPayload } from "@/lib/master-data-api";
@@ -208,7 +209,33 @@ export default function RoomsPage() {
         />
       ) : null}
       {!isLoadingRooms && rooms.length > 0 ? (
-        <DataTable columns={columns} data={rooms} getRowKey={(room) => room.id} />
+        <>
+          <div className="space-y-2 md:hidden">
+            {rooms.map((room) => (
+              <div
+                key={room.id}
+                className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm shadow-slate-950/[0.03]"
+              >
+                <div className="grid grid-cols-[minmax(0,1.25fr)_auto_auto_auto] items-center gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-slate-950">{room.name}</p>
+                    {room.notes ? (
+                      <p className="truncate text-xs text-slate-500">{room.notes}</p>
+                    ) : null}
+                  </div>
+                  <p className="whitespace-nowrap text-xs text-slate-600">
+                    {room.level ? `Level ${room.level}` : "Level -"}
+                  </p>
+                  <p className="whitespace-nowrap text-xs text-slate-600">Sort {room.sort_order}</p>
+                  <p className="whitespace-nowrap text-xs text-slate-500">{shortDate(room.updated_at)}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="hidden md:block">
+            <DataTable columns={columns} data={rooms} getRowKey={(room) => room.id} />
+          </div>
+        </>
       ) : null}
 
       <FormModal

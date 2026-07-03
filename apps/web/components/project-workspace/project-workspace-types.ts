@@ -7,11 +7,6 @@ import type { DataTableColumn } from "@/components/data-table";
 
 export type WorkspaceTab = "overview" | "rooms" | "measurements" | "boq" | "quotations" | "documents";
 
-export type WorkflowStep = {
-  label: string;
-  active: boolean;
-};
-
 export type BulkMeasurementCreateResult = {
   createdCount: number;
   failedRows: string[];
@@ -32,7 +27,6 @@ export type ProjectWorkspaceState = {
   documents: ProjectDocument[];
   latestQuotation: Quotation | undefined;
   quotationDetail: QuotationWithLines | null;
-  workflowSteps: WorkflowStep[];
   boqAmount: number;
   quotationValue: number;
 };

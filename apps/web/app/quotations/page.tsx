@@ -588,7 +588,7 @@ export default function QuotationsPage() {
       <FormModal
         open={editingQuotation !== null}
         title="Edit quotation"
-        description="Update header values. The backend recalculates totals when discount or tax changes."
+        description="Update quotation status, notes, discount, and tax values."
         submitLabel="Save quotation"
         isSubmitting={isSubmitting}
         onClose={() => setEditingQuotation(null)}

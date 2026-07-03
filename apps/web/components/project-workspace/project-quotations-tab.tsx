@@ -282,11 +282,11 @@ export function ProjectQuotationsTab({
             ) : null}
           </div>
 
-          <aside className="space-y-4 xl:sticky xl:top-6">
+          <aside className="hidden space-y-4 md:block xl:sticky xl:top-6">
             <Card className="border-slate-200 shadow-sm">
               <CardHeader>
                 <CardTitle>Version history</CardTitle>
-                <CardDescription>Backend restore is unavailable, so prior versions are read-only.</CardDescription>
+                <CardDescription>Prior versions are available for review.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-2">
                 {versionHistory.map((quotation) => (
@@ -312,7 +312,7 @@ export function ProjectQuotationsTab({
             <Card className="border-slate-200 shadow-sm">
               <CardHeader>
                 <CardTitle>Status workflow</CardTitle>
-                <CardDescription>Viewed is read-only until backend support exists.</CardDescription>
+                <CardDescription>Track each quotation stage from draft to approval.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-2">
                 {workflowSteps.map((step) => {
