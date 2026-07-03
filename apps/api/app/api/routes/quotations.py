@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.responses import FileResponse
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthenticatedUser, get_current_user, get_db
@@ -28,6 +29,8 @@ WritableCompanyRoles = ("owner", "admin", "estimator")
 AMOUNT_PLACES = Decimal("0.01")
 HEADER_UPDATE_FIELDS = {"status", "discount_amount", "tax_percent", "terms", "notes"}
 LINE_UPDATE_FIELDS = {"boq_item_id", "description", "unit", "quantity", "rate", "sort_order"}
+MAX_QUOTATION_NUMBER_ATTEMPTS = 10000
+MAX_QUOTATION_INSERT_RETRIES = 3
 
 
 def calculate_amount(quantity: Decimal, rate: Decimal) -> Decimal:
@@ -197,21 +200,109 @@ async def _get_quotation_line(
 
 async def _next_quotation_number(session: AsyncSession, company_id: UUID, year: int) -> str:
     prefix = f"MQ-{year}-"
-    result = await session.execute(
+    await session.execute(
         text(
             """
             insert into quotation_number_sequences (company_id, year, next_sequence)
-            values (:company_id, :year, 2)
+            select
+              :company_id,
+              :year,
+              coalesce(max(substring(quotation_number from '^MQ-[0-9]{4}-([0-9]+)$')::integer), 0) + 1
+            from quotations
+            where company_id = :company_id
+              and quotation_number ~ :quotation_number_pattern
             on conflict (company_id, year) do update
-            set next_sequence = quotation_number_sequences.next_sequence + 1,
+            set next_sequence = greatest(
+                  quotation_number_sequences.next_sequence,
+                  excluded.next_sequence
+                ),
                 updated_at = now()
-            returning next_sequence - 1 as sequence
+            """
+        ),
+        {
+            "company_id": company_id,
+            "year": year,
+            "quotation_number_pattern": f"^MQ-{year}-[0-9]+$",
+        },
+    )
+
+    sequence_result = await session.execute(
+        text(
+            """
+            select next_sequence
+            from quotation_number_sequences
+            where company_id = :company_id
+              and year = :year
+            for update
             """
         ),
         {"company_id": company_id, "year": year},
     )
-    sequence = int(result.scalar_one())
-    return f"{prefix}{sequence:04d}"
+    sequence = int(sequence_result.scalar_one())
+
+    for _ in range(MAX_QUOTATION_NUMBER_ATTEMPTS):
+        quotation_number = f"{prefix}{sequence:04d}"
+        duplicate_result = await session.execute(
+            text(
+                """
+                select 1
+                from quotations
+                where company_id = :company_id
+                  and quotation_number = :quotation_number
+                limit 1
+                """
+            ),
+            {"company_id": company_id, "quotation_number": quotation_number},
+        )
+        if duplicate_result.scalar_one_or_none() is None:
+            await session.execute(
+                text(
+                    """
+                    update quotation_number_sequences
+                    set next_sequence = :next_sequence,
+                        updated_at = now()
+                    where company_id = :company_id
+                      and year = :year
+                    """
+                ),
+                {
+                    "company_id": company_id,
+                    "year": year,
+                    "next_sequence": sequence + 1,
+                },
+            )
+            return quotation_number
+        sequence += 1
+
+    raise HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail={
+            "code": "quotation_number_unavailable",
+            "message": "Could not allocate a quotation number. Please try again.",
+        },
+    )
+
+
+async def _next_quotation_version(
+    session: AsyncSession,
+    company_id: UUID,
+    quotation_number: str,
+) -> int:
+    result = await session.execute(
+        text(
+            """
+            select version
+            from quotations
+            where company_id = :company_id
+              and quotation_number = :quotation_number
+            order by version desc
+            for update
+            """
+        ),
+        {"company_id": company_id, "quotation_number": quotation_number},
+    )
+    versions = [int(row["version"]) for row in result.mappings().all()]
+    return (max(versions) if versions else 0) + 1
 
 
 async def _project_quotation_identity(
@@ -219,19 +310,41 @@ async def _project_quotation_identity(
     company_id: UUID,
     project_id: UUID,
 ) -> tuple[str, int]:
+    await session.execute(
+        text("select pg_advisory_xact_lock(hashtext(:company_id), hashtext(:project_id))"),
+        {"company_id": str(company_id), "project_id": str(project_id)},
+    )
     result = await session.execute(
         text(
             """
-            select coalesce(max(version), 0) as latest_version
+            select quotation_number
             from quotations
             where company_id = :company_id
               and project_id = :project_id
+            order by created_at desc, version desc
+            limit 1
             """
         ),
         {"company_id": company_id, "project_id": project_id},
     )
-    latest_version = int(result.scalar_one() or 0)
-    return await _next_quotation_number(session, company_id, datetime.now().year), latest_version + 1
+    existing_quotation_number = result.scalar_one_or_none()
+    if existing_quotation_number:
+        version = await _next_quotation_version(session, company_id, existing_quotation_number)
+        return existing_quotation_number, version
+
+    return await _next_quotation_number(session, company_id, datetime.now().year), 1
+
+
+def _is_quotation_identity_duplicate(error: IntegrityError) -> bool:
+    message = str(error.orig or error)
+    return (
+        "quotations_company_id_quotation_number_version_key" in message
+        or (
+            "quotation_number" in message
+            and "version" in message
+            and "duplicate key" in message.lower()
+        )
+    )
 
 
 async def _recalculate_quotation_totals(
@@ -382,61 +495,83 @@ async def generate_quotation(
     await require_company_member(session, company_id, current_user.id, WritableCompanyRoles)
     await require_project_in_company(session, company_id, project_id)
 
-    quotation_number, version = await _project_quotation_identity(session, company_id, project_id)
     payload_data = payload.model_dump(mode="python")
-    quotation_result = await session.execute(
-        text(
-            """
-            insert into quotations (
-              company_id, project_id, quotation_number, version, status,
-              subtotal, discount_amount, tax_percent, tax_amount, total, terms, notes
+    for attempt in range(MAX_QUOTATION_INSERT_RETRIES):
+        try:
+            quotation_number, version = await _project_quotation_identity(session, company_id, project_id)
+            quotation_result = await session.execute(
+                text(
+                    """
+                    insert into quotations (
+                      company_id, project_id, quotation_number, version, status,
+                      subtotal, discount_amount, tax_percent, tax_amount, total, terms, notes
+                    )
+                    values (
+                      :company_id, :project_id, :quotation_number, :version, 'draft',
+                      0, :discount_amount, :tax_percent, 0, 0, :terms, :notes
+                    )
+                    returning *
+                    """
+                ),
+                {
+                    "company_id": company_id,
+                    "project_id": project_id,
+                    "quotation_number": quotation_number,
+                    "version": version,
+                    **payload_data,
+                },
             )
-            values (
-              :company_id, :project_id, :quotation_number, :version, 'draft',
-              0, :discount_amount, :tax_percent, 0, 0, :terms, :notes
+            quotation = row_to_dict(quotation_result.mappings().one())
+
+            await session.execute(
+                text(
+                    """
+                    insert into quotation_lines (
+                      company_id, quotation_id, boq_item_id, description, unit,
+                      quantity, rate, amount, sort_order
+                    )
+                    select
+                      company_id,
+                      :quotation_id,
+                      id,
+                      description,
+                      unit,
+                      quantity,
+                      rate,
+                      amount,
+                      sort_order
+                    from boq_items
+                    where company_id = :company_id
+                      and project_id = :project_id
+                    order by sort_order asc, created_at asc
+                    """
+                ),
+                {"quotation_id": quotation["id"], "company_id": company_id, "project_id": project_id},
             )
-            returning *
-            """
-        ),
-        {
-            "company_id": company_id,
-            "project_id": project_id,
-            "quotation_number": quotation_number,
-            "version": version,
-            **payload_data,
+            quotation = await _recalculate_quotation_totals(session, company_id, quotation["id"])
+            lines = await _quotation_lines(session, company_id, quotation["id"])
+            await session.commit()
+            return {**quotation, "lines": lines}
+        except IntegrityError as exc:
+            await session.rollback()
+            if not _is_quotation_identity_duplicate(exc) or attempt == MAX_QUOTATION_INSERT_RETRIES - 1:
+                if _is_quotation_identity_duplicate(exc):
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail={
+                            "code": "quotation_number_conflict",
+                            "message": "Could not allocate a unique quotation number. Please try again.",
+                        },
+                    ) from exc
+                raise
+
+    raise HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail={
+            "code": "quotation_number_conflict",
+            "message": "Could not allocate a unique quotation number. Please try again.",
         },
     )
-    quotation = row_to_dict(quotation_result.mappings().one())
-
-    await session.execute(
-        text(
-            """
-            insert into quotation_lines (
-              company_id, quotation_id, boq_item_id, description, unit,
-              quantity, rate, amount, sort_order
-            )
-            select
-              company_id,
-              :quotation_id,
-              id,
-              description,
-              unit,
-              quantity,
-              rate,
-              amount,
-              sort_order
-            from boq_items
-            where company_id = :company_id
-              and project_id = :project_id
-            order by sort_order asc, created_at asc
-            """
-        ),
-        {"quotation_id": quotation["id"], "company_id": company_id, "project_id": project_id},
-    )
-    quotation = await _recalculate_quotation_totals(session, company_id, quotation["id"])
-    lines = await _quotation_lines(session, company_id, quotation["id"])
-    await session.commit()
-    return {**quotation, "lines": lines}
 
 
 @router.post(

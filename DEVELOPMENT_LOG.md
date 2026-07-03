@@ -2,6 +2,17 @@
 
 ## 2026-07-03
 
+### Permanent Quotation Numbering Fix
+
+- Added a repair migration for `quotation_number_sequences` that creates the table when missing, backfills per-company/year next sequences from existing quotation numbers, and seeds current-year rows for companies without quotations.
+- Hardened quotation number allocation so sequence rows are synchronized with existing quotations, locked per company/year, checked for existing quotation numbers, and advanced until a free number is found.
+- Updated quotation generation so existing projects reuse their latest quotation number and increment version, while new projects receive the next available company-specific quotation number.
+- Added project-level advisory locking and duplicate-key retry handling so stale sequences or concurrent requests do not leak raw duplicate key errors.
+- Preserved company isolation: different companies can independently use the same formatted quotation number while uniqueness remains enforced within each company.
+- Kept BOQ calculations, measurement logic, PDF layout, company settings, authentication, clients, projects, frontend UI, and quotation totals unchanged.
+- Validation: ran Python compile check for the quotation route successfully.
+- Testing checklist: existing company with old quotations generates successfully; new company starts at `MQ-YYYY-0001`; same company next new project gets `MQ-YYYY-0002`; another company can also use `MQ-YYYY-0001`; regenerating the same project increments version; no duplicate key error appears.
+
 ### Workspace Header Visibility Cleanup
 
 - Removed the visual Project Workspace workflow/progress stepper section for Measurements, BOQ, Quotation, PDF, and Approved/Completed.
