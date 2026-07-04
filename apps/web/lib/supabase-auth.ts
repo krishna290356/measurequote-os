@@ -51,6 +51,15 @@ type ResendVerificationParams = {
   email: string;
 };
 
+export const SIGNUP_RATE_LIMIT_MESSAGE = "Too many signup attempts. Please wait 5 minutes before trying again.";
+
+export class AuthRateLimitError extends Error {
+  constructor(message = SIGNUP_RATE_LIMIT_MESSAGE) {
+    super(message);
+    this.name = "AuthRateLimitError";
+  }
+}
+
 function isBrowser() {
   return typeof window !== "undefined";
 }
@@ -117,6 +126,9 @@ function friendlyAuthError(message: string, fallback: string) {
   if (normalized.includes("invalid login credentials")) {
     return "Invalid email or password.";
   }
+  if (normalized.includes("invalid email") || normalized.includes("email address is invalid")) {
+    return "Please enter a valid email address.";
+  }
   if (normalized.includes("password should be at least") || normalized.includes("weak password")) {
     return "Please choose a stronger password.";
   }
@@ -128,6 +140,11 @@ function friendlyAuthError(message: string, fallback: string) {
   }
 
   return fallback;
+}
+
+function isRateLimitAuthMessage(message: string) {
+  const normalized = message.toLowerCase();
+  return normalized.includes("rate limit") || normalized.includes("too many");
 }
 
 async function parseAuthResponse(response: Response) {
@@ -213,6 +230,9 @@ export async function signUpWithEmail(
 
   if (!response.ok) {
     const message = getAuthErrorMessage(payload, "Unable to create account.");
+    if (isRateLimitAuthMessage(message)) {
+      throw new AuthRateLimitError();
+    }
     throw new Error(friendlyAuthError(message, message));
   }
 

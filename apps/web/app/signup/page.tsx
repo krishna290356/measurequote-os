@@ -2,13 +2,26 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { useAuth } from "@/components/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { resendVerificationEmail } from "@/lib/supabase-auth";
+import { AuthRateLimitError, SIGNUP_RATE_LIMIT_MESSAGE, resendVerificationEmail } from "@/lib/supabase-auth";
+
+const maxFailedSignupAttempts = 5;
+const signupCooldownSeconds = 5 * 60;
+
+function isValidEmail(email: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function formatRetryTime(seconds: number) {
+  const minutes = Math.floor(seconds / 60).toString().padStart(2, "0");
+  const remainingSeconds = (seconds % 60).toString().padStart(2, "0");
+  return `${minutes}:${remainingSeconds}`;
+}
 
 export default function SignupPage() {
   const router = useRouter();
@@ -20,6 +33,39 @@ export default function SignupPage() {
   const [verificationMessage, setVerificationMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResending, setIsResending] = useState(false);
+  const [failedSignupAttempts, setFailedSignupAttempts] = useState(0);
+  const [cooldownEndsAt, setCooldownEndsAt] = useState<number | null>(null);
+  const [retrySecondsRemaining, setRetrySecondsRemaining] = useState(0);
+
+  const isCoolingDown = retrySecondsRemaining > 0;
+
+  useEffect(() => {
+    if (!cooldownEndsAt) {
+      setRetrySecondsRemaining(0);
+      return;
+    }
+
+    const cooldownTarget = cooldownEndsAt;
+    function updateCountdown() {
+      const nextSeconds = Math.max(0, Math.ceil((cooldownTarget - Date.now()) / 1000));
+      setRetrySecondsRemaining(nextSeconds);
+      if (nextSeconds === 0) {
+        setCooldownEndsAt(null);
+        setFailedSignupAttempts(0);
+        setError((currentError) => (currentError === SIGNUP_RATE_LIMIT_MESSAGE ? null : currentError));
+      }
+    }
+
+    updateCountdown();
+    const intervalId = window.setInterval(updateCountdown, 1000);
+    return () => window.clearInterval(intervalId);
+  }, [cooldownEndsAt]);
+
+  function startSignupCooldown() {
+    setCooldownEndsAt(Date.now() + signupCooldownSeconds * 1000);
+    setRetrySecondsRemaining(signupCooldownSeconds);
+    setError(SIGNUP_RATE_LIMIT_MESSAGE);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -27,6 +73,20 @@ export default function SignupPage() {
     const fullName = String(formData.get("full_name") ?? "").trim();
     const email = String(formData.get("email") ?? "").trim();
     const password = String(formData.get("password") ?? "");
+
+    if (isCoolingDown) {
+      return;
+    }
+    if (!isValidEmail(email)) {
+      setError("Please enter a valid email address.");
+      setPendingVerificationEmail(null);
+      return;
+    }
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters.");
+      setPendingVerificationEmail(null);
+      return;
+    }
 
     setIsSubmitting(true);
     setError(null);
@@ -39,11 +99,25 @@ export default function SignupPage() {
       if (result.needsEmailVerification) {
         setPendingVerificationEmail(result.email);
         setVerificationMessage("Account created. Please verify your email before continuing.");
+        setFailedSignupAttempts(0);
         return;
       }
+      setFailedSignupAttempts(0);
       router.replace("/onboarding/company");
     } catch (caughtError) {
-      setError(caughtError instanceof Error ? caughtError.message : "Unable to create account.");
+      if (caughtError instanceof AuthRateLimitError) {
+        startSignupCooldown();
+        return;
+      }
+
+      const message = caughtError instanceof Error ? caughtError.message : "Unable to create account.";
+      const nextFailedAttempts = failedSignupAttempts + 1;
+      setFailedSignupAttempts(nextFailedAttempts);
+      if (nextFailedAttempts >= maxFailedSignupAttempts) {
+        startSignupCooldown();
+        return;
+      }
+      setError(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -82,7 +156,7 @@ export default function SignupPage() {
           </div>
         </CardHeader>
         <CardContent>
-          <form className="space-y-4" onSubmit={handleSubmit}>
+          <form className="space-y-4" onSubmit={handleSubmit} noValidate>
             <label className="space-y-1.5">
               <span className="text-sm font-medium text-slate-700">Full name</span>
               <Input name="full_name" autoComplete="name" />
@@ -98,6 +172,9 @@ export default function SignupPage() {
             {error ? (
               <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                 {error}
+                {isCoolingDown ? (
+                  <p className="mt-1 font-semibold">Retry in {formatRetryTime(retrySecondsRemaining)}</p>
+                ) : null}
               </div>
             ) : null}
             {pendingVerificationEmail ? (
@@ -117,7 +194,7 @@ export default function SignupPage() {
                 {resendError ? <p className="text-red-700">{resendError}</p> : null}
               </div>
             ) : null}
-            <Button className="w-full" type="submit" disabled={isSubmitting}>
+            <Button className="w-full" type="submit" disabled={isSubmitting || isCoolingDown}>
               {isSubmitting ? "Creating account..." : "Create account"}
             </Button>
           </form>
