@@ -9,13 +9,18 @@ import { useAuth } from "@/components/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { resendVerificationEmail } from "@/lib/supabase-auth";
 
 function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { signIn } = useAuth();
   const [error, setError] = useState<string | null>(null);
+  const [resendError, setResendError] = useState<string | null>(null);
+  const [resendMessage, setResendMessage] = useState<string | null>(null);
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isResending, setIsResending] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -25,13 +30,38 @@ function LoginContent() {
 
     setIsSubmitting(true);
     setError(null);
+    setResendError(null);
+    setResendMessage(null);
+    setUnverifiedEmail(null);
     try {
       await signIn(email, password);
       router.replace("/");
     } catch (caughtError) {
-      setError(caughtError instanceof Error ? caughtError.message : "Unable to sign in.");
+      const message = caughtError instanceof Error ? caughtError.message : "Unable to sign in.";
+      setError(message);
+      if (message.toLowerCase().includes("verify your email")) {
+        setUnverifiedEmail(email);
+      }
     } finally {
       setIsSubmitting(false);
+    }
+  }
+
+  async function handleResendVerification() {
+    if (!unverifiedEmail) {
+      return;
+    }
+
+    setIsResending(true);
+    setResendError(null);
+    setResendMessage(null);
+    try {
+      await resendVerificationEmail(unverifiedEmail);
+      setResendMessage("Verification email sent. Please check your inbox.");
+    } catch (caughtError) {
+      setResendError(caughtError instanceof Error ? caughtError.message : "Unable to resend verification email.");
+    } finally {
+      setIsResending(false);
     }
   }
 
@@ -77,6 +107,22 @@ function LoginContent() {
             {error ? (
               <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                 {error}
+              </div>
+            ) : null}
+            {unverifiedEmail ? (
+              <div className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-3 text-sm text-amber-800">
+                <p>Need a new verification email for {unverifiedEmail}?</p>
+                <Button
+                  className="w-full"
+                  type="button"
+                  variant="outline"
+                  onClick={handleResendVerification}
+                  disabled={isResending}
+                >
+                  {isResending ? "Sending..." : "Resend verification email"}
+                </Button>
+                {resendMessage ? <p className="text-emerald-700">{resendMessage}</p> : null}
+                {resendError ? <p className="text-red-700">{resendError}</p> : null}
               </div>
             ) : null}
             <Button className="w-full" type="submit" disabled={isSubmitting}>

@@ -8,12 +8,18 @@ import { useAuth } from "@/components/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { resendVerificationEmail } from "@/lib/supabase-auth";
 
 export default function SignupPage() {
   const router = useRouter();
   const { signUp } = useAuth();
   const [error, setError] = useState<string | null>(null);
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
+  const [resendError, setResendError] = useState<string | null>(null);
+  const [resendMessage, setResendMessage] = useState<string | null>(null);
+  const [verificationMessage, setVerificationMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isResending, setIsResending] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -24,10 +30,15 @@ export default function SignupPage() {
 
     setIsSubmitting(true);
     setError(null);
+    setResendError(null);
+    setResendMessage(null);
+    setVerificationMessage(null);
+    setPendingVerificationEmail(null);
     try {
       const result = await signUp(email, password, fullName);
       if (result.needsEmailVerification) {
-        router.replace(`/verify-email?email=${encodeURIComponent(result.email)}`);
+        setPendingVerificationEmail(result.email);
+        setVerificationMessage("Account created. Please verify your email before continuing.");
         return;
       }
       router.replace("/onboarding/company");
@@ -35,6 +46,24 @@ export default function SignupPage() {
       setError(caughtError instanceof Error ? caughtError.message : "Unable to create account.");
     } finally {
       setIsSubmitting(false);
+    }
+  }
+
+  async function handleResendVerification() {
+    if (!pendingVerificationEmail) {
+      return;
+    }
+
+    setIsResending(true);
+    setResendError(null);
+    setResendMessage(null);
+    try {
+      await resendVerificationEmail(pendingVerificationEmail);
+      setResendMessage("Verification email sent. Please check your inbox.");
+    } catch (caughtError) {
+      setResendError(caughtError instanceof Error ? caughtError.message : "Unable to resend verification email.");
+    } finally {
+      setIsResending(false);
     }
   }
 
@@ -69,6 +98,23 @@ export default function SignupPage() {
             {error ? (
               <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                 {error}
+              </div>
+            ) : null}
+            {pendingVerificationEmail ? (
+              <div className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-3 text-sm text-amber-800">
+                <p>{verificationMessage}</p>
+                <p>We sent a verification link to {pendingVerificationEmail}.</p>
+                <Button
+                  className="w-full"
+                  type="button"
+                  variant="outline"
+                  onClick={handleResendVerification}
+                  disabled={isResending}
+                >
+                  {isResending ? "Sending..." : "Resend verification email"}
+                </Button>
+                {resendMessage ? <p className="text-emerald-700">{resendMessage}</p> : null}
+                {resendError ? <p className="text-red-700">{resendError}</p> : null}
               </div>
             ) : null}
             <Button className="w-full" type="submit" disabled={isSubmitting}>

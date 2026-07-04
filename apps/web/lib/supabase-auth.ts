@@ -46,6 +46,11 @@ type AuthActionResult = {
   message?: string;
 };
 
+type ResendVerificationParams = {
+  type: "signup";
+  email: string;
+};
+
 function isBrowser() {
   return typeof window !== "undefined";
 }
@@ -244,22 +249,37 @@ export async function signInWithPassword(email: string, password: string) {
   return session;
 }
 
+export const supabase = {
+  auth: {
+    async resend({ type, email }: ResendVerificationParams) {
+      const response = await fetch(authEndpoint("/auth/v1/resend", "/auth/callback"), {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          type,
+          email,
+          options: {
+            email_redirect_to: authRedirectUrl("/auth/callback"),
+          },
+        }),
+      });
+      const payload = await parseAuthResponse(response);
+      if (!response.ok) {
+        const message = getAuthErrorMessage(payload, "Unable to resend verification email.");
+        return {
+          data: null,
+          error: new Error(friendlyAuthError(message, message)),
+        };
+      }
+      return { data: payload, error: null };
+    },
+  },
+};
+
 export async function resendVerificationEmail(email: string): Promise<AuthActionResult> {
-  const response = await fetch(authEndpoint("/auth/v1/resend", "/auth/callback"), {
-    method: "POST",
-    headers: authHeaders(),
-    body: JSON.stringify({
-      type: "signup",
-      email,
-      options: {
-        email_redirect_to: authRedirectUrl("/auth/callback"),
-      },
-    }),
-  });
-  const payload = await parseAuthResponse(response);
-  if (!response.ok) {
-    const message = getAuthErrorMessage(payload, "Unable to resend verification email.");
-    throw new Error(friendlyAuthError(message, message));
+  const { error } = await supabase.auth.resend({ type: "signup", email });
+  if (error) {
+    throw error;
   }
   return { ok: true };
 }
