@@ -2,6 +2,17 @@
 
 ## 2026-07-03
 
+### Global Workspace Search
+
+- Replaced the inert dashboard/header search input with a real company-scoped global search dropdown.
+- Added frontend-side search across clients, projects, rooms, and quotations using existing authenticated APIs only; no backend endpoint or database schema change was required.
+- Search now debounces input, starts at two characters, limits each result group to five items, shows loading/error/empty states, and groups results by Clients, Projects, Rooms, and Quotations.
+- Added keyboard support for Arrow Up, Arrow Down, Enter, and Escape, plus click navigation to Clients, Project Workspace, project Rooms tab, and quotation detail pages.
+- Added Project Workspace tab URL handling so room search results can open the Rooms tab directly.
+- Preserved authentication, company/client/project/measurement/BOQ/quotation/PDF/gallery/dashboard business logic and existing header visibility rules.
+- Validation: ran `tsc --noEmit` for the frontend successfully.
+- Testing checklist: search a client by name, phone, email, and billing address; search a project by name and site address; search a room by name; search a quotation by quotation number; search unknown text and confirm “No results found”; click each result type and confirm the expected page opens; switch company and confirm results do not show the previous company.
+
 ### Production Authentication Completion
 
 - Added Supabase Auth email verification flow with signup redirect to a verification notice, resend verification email action, and auth callback handling.

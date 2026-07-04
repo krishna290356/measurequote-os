@@ -1,14 +1,14 @@
 "use client";
 
-import { Building2, LogOut, Menu, Search, X } from "lucide-react";
+import { Building2, LogOut, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useAuth } from "@/components/auth-provider";
 import { useCompany } from "@/components/company-provider";
+import { GlobalSearch } from "@/components/global-search";
 import { navigationItems } from "@/lib/demo-data";
 import { isEmailVerified } from "@/lib/supabase-auth";
 import { cn } from "@/lib/utils";
@@ -233,10 +233,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 ) : null}
 
                 <div className="space-y-3">
-                  <div className="relative">
-                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                    <Input className="h-11 rounded-2xl pl-9" placeholder="Search clients, projects, quotations..." />
-                  </div>
+                  <GlobalSearch companyId={selectedCompanyId} inputClassName="h-11 rounded-2xl" />
                   <div className="flex min-h-11 items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 shadow-sm">
                     <Building2 className="h-4 w-4 shrink-0 text-slate-400" />
                     <select
@@ -281,10 +278,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       MQ
                     </div>
                   </div>
-                  <div className="relative hidden max-w-md flex-1 md:block">
-                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                    <Input className="pl-9" placeholder="Search clients, projects, quotations..." />
-                  </div>
+                  <GlobalSearch companyId={selectedCompanyId} className="hidden max-w-md flex-1 md:block" />
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 shadow-sm sm:flex">

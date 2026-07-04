@@ -64,6 +64,12 @@ import {
   shortDate,
 } from "@/components/project-workspace/project-workspace-utils";
 
+const workspaceTabIds: WorkspaceTab[] = ["overview", "rooms", "measurements", "boq", "quotations", "documents"];
+
+function isWorkspaceTab(value: string | null): value is WorkspaceTab {
+  return workspaceTabIds.includes(value as WorkspaceTab);
+}
+
 export function ProjectWorkspace() {
   const params = useParams<{ projectId: string }>();
   const projectId = params.projectId;
@@ -106,6 +112,17 @@ export function ProjectWorkspace() {
   const [isBulkMeasurementCreateSubmitting, setIsBulkMeasurementCreateSubmitting] = useState(false);
   const [isDocumentUploading, setIsDocumentUploading] = useState(false);
   const [documentUploadProgress, setDocumentUploadProgress] = useState(0);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (isWorkspaceTab(tab)) {
+      setActiveTab(tab);
+    }
+  }, [projectId]);
 
   const selectedMeasurement = useMemo(
     () => measurements.find((measurement) => measurement.id === selectedMeasurementId) ?? null,
