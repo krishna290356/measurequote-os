@@ -10,9 +10,10 @@ import { Input } from "@/components/ui/input";
 import { useAuth } from "@/components/auth-provider";
 import { useCompany } from "@/components/company-provider";
 import { navigationItems } from "@/lib/demo-data";
+import { isEmailVerified } from "@/lib/supabase-auth";
 import { cn } from "@/lib/utils";
 
-const publicRoutes = ["/login", "/signup"];
+const publicRoutes = ["/login", "/signup", "/forgot-password", "/reset-password", "/verify-email", "/auth/callback"];
 const onboardingRoute = "/onboarding/company";
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -36,6 +37,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       return;
     }
 
+    if (user && !isEmailVerified(user)) {
+      if (pathname !== "/verify-email" && pathname !== "/auth/callback") {
+        router.replace(`/verify-email?email=${encodeURIComponent(user.email ?? "")}`);
+      }
+      return;
+    }
+
     if (!user || !isPublicRoute || isLoading) {
       return;
     }
@@ -51,10 +59,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
 
     router.replace("/");
-  }, [companies.length, error, isAuthLoading, isLoading, isPublicRoute, router, user]);
+  }, [companies.length, error, isAuthLoading, isLoading, isPublicRoute, pathname, router, user]);
 
   useEffect(() => {
     if (isAuthLoading || !user || isLoading || isPublicRoute || error) {
+      return;
+    }
+
+    if (!isEmailVerified(user)) {
+      router.replace(`/verify-email?email=${encodeURIComponent(user.email ?? "")}`);
       return;
     }
 

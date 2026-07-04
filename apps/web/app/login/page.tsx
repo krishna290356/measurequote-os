@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
@@ -11,6 +12,7 @@ import { Input } from "@/components/ui/input";
 
 export default function LoginPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { signIn } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -54,9 +56,24 @@ export default function LoginPage() {
               <Input name="email" type="email" autoComplete="email" required />
             </label>
             <label className="space-y-1.5">
-              <span className="text-sm font-medium text-slate-700">Password</span>
+              <span className="flex items-center justify-between gap-3 text-sm font-medium text-slate-700">
+                Password
+                <Link className="text-xs font-semibold text-slate-950 underline-offset-4 hover:underline" href="/forgot-password">
+                  Forgot password?
+                </Link>
+              </span>
               <Input name="password" type="password" autoComplete="current-password" required />
             </label>
+            {searchParams.get("verified") ? (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+                Email verified. You can now sign in.
+              </div>
+            ) : null}
+            {searchParams.get("reset") ? (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+                Password updated. Sign in with your new password.
+              </div>
+            ) : null}
             {error ? (
               <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                 {error}

@@ -12,8 +12,10 @@ import { LoadingState } from "@/components/loading-state";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { companyAssetPublicUrl, uploadCompanyLogo, uploadCompanySeal } from "@/lib/company-assets";
 import { masterDataApi, type Company, type CompanyPayload, type UnitSystem } from "@/lib/master-data-api";
+import { updateCurrentUserPassword } from "@/lib/supabase-auth";
 
 function optionalValue(value: FormDataEntryValue | null) {
   const text = String(value ?? "").trim();
@@ -39,6 +41,9 @@ export default function SettingsPage() {
   const [logoPreviewUrl, setLogoPreviewUrl] = useState<string | null>(null);
   const [sealFile, setSealFile] = useState<File | null>(null);
   const [sealPreviewUrl, setSealPreviewUrl] = useState<string | null>(null);
+  const [passwordMessage, setPasswordMessage] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [isPasswordSubmitting, setIsPasswordSubmitting] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -149,6 +154,37 @@ export default function SettingsPage() {
       setFormError(caughtError instanceof Error ? caughtError.message : "Unable to save company.");
     } finally {
       setIsSubmitting(false);
+    }
+  }
+
+  async function handlePasswordSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const password = String(formData.get("password") ?? "");
+    const confirmPassword = String(formData.get("confirm_password") ?? "");
+
+    if (password.length < 6) {
+      setPasswordError("Password must be at least 6 characters.");
+      setPasswordMessage(null);
+      return;
+    }
+    if (password !== confirmPassword) {
+      setPasswordError("Passwords do not match.");
+      setPasswordMessage(null);
+      return;
+    }
+
+    setIsPasswordSubmitting(true);
+    setPasswordError(null);
+    setPasswordMessage(null);
+    try {
+      await updateCurrentUserPassword(password);
+      event.currentTarget.reset();
+      setPasswordMessage("Password updated successfully.");
+    } catch (caughtError) {
+      setPasswordError(caughtError instanceof Error ? caughtError.message : "Unable to update password.");
+    } finally {
+      setIsPasswordSubmitting(false);
     }
   }
 
@@ -306,6 +342,38 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Account security</CardTitle>
+          <CardDescription>Change the password for your signed-in account.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form className="grid gap-4 md:grid-cols-[1fr_1fr_auto] md:items-end" onSubmit={handlePasswordSubmit}>
+            <label className="space-y-1.5">
+              <span className="text-sm font-medium text-slate-700">New password</span>
+              <Input name="password" type="password" autoComplete="new-password" minLength={6} required />
+            </label>
+            <label className="space-y-1.5">
+              <span className="text-sm font-medium text-slate-700">Confirm password</span>
+              <Input name="confirm_password" type="password" autoComplete="new-password" minLength={6} required />
+            </label>
+            <Button type="submit" disabled={isPasswordSubmitting}>
+              {isPasswordSubmitting ? "Updating..." : "Update password"}
+            </Button>
+          </form>
+          {passwordMessage ? (
+            <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+              {passwordMessage}
+            </div>
+          ) : null}
+          {passwordError ? (
+            <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              {passwordError}
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
 
       <FormModal
         open={modalMode !== null}

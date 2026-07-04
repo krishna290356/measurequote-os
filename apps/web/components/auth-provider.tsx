@@ -12,6 +12,7 @@ import {
 import { setApiAccessTokenProvider } from "@/lib/api";
 import {
   getAccessToken,
+  isEmailVerified,
   refreshStoredSession,
   signInWithPassword,
   signOutCurrentUser,
@@ -26,7 +27,11 @@ type AuthContextValue = {
   isLoading: boolean;
   error: string | null;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string, fullName?: string) => Promise<void>;
+  signUp: (
+    email: string,
+    password: string,
+    fullName?: string,
+  ) => Promise<{ needsEmailVerification: boolean; email: string }>;
   signOut: () => Promise<void>;
   refreshSession: () => Promise<SupabaseSession | null>;
 };
@@ -86,9 +91,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setError(null);
         const result = await signUpWithEmail(email, password, fullName);
         if (!result.session) {
-          throw new Error("Account created. Please confirm your email, then sign in.");
+          return { needsEmailVerification: true, email };
+        }
+        if (!isEmailVerified(result.session.user)) {
+          return { needsEmailVerification: true, email };
         }
         setSession(result.session);
+        return { needsEmailVerification: false, email };
       },
       signOut: async () => {
         setError(null);

@@ -7,6 +7,8 @@ const EXPIRY_BUFFER_SECONDS = 60;
 export type SupabaseUser = {
   id: string;
   email?: string;
+  email_confirmed_at?: string | null;
+  confirmed_at?: string | null;
   user_metadata?: Record<string, unknown>;
 };
 
@@ -39,6 +41,11 @@ type AuthResponsePayload = {
   message?: string;
 };
 
+type AuthActionResult = {
+  ok: boolean;
+  message?: string;
+};
+
 function isBrowser() {
   return typeof window !== "undefined";
 }
@@ -54,6 +61,24 @@ function requireSupabaseConfig() {
     anonKey: SUPABASE_ANON_KEY,
     url: SUPABASE_URL.replace(/\/$/, ""),
   };
+}
+
+function authRedirectUrl(path: string) {
+  if (!isBrowser()) {
+    return undefined;
+  }
+
+  return `${window.location.origin}${path}`;
+}
+
+function authEndpoint(path: string, redirectPath?: string) {
+  const { url } = requireSupabaseConfig();
+  const redirectUrl = redirectPath ? authRedirectUrl(redirectPath) : undefined;
+  if (!redirectUrl) {
+    return `${url}${path}`;
+  }
+
+  return `${url}${path}?redirect_to=${encodeURIComponent(redirectUrl)}`;
 }
 
 function authHeaders(accessToken?: string) {
@@ -77,6 +102,27 @@ function getAuthErrorMessage(payload: AuthResponsePayload | string, fallback: st
     payload.error ??
     fallback
   );
+}
+
+function friendlyAuthError(message: string, fallback: string) {
+  const normalized = message.toLowerCase();
+  if (normalized.includes("email not confirmed") || normalized.includes("not confirmed")) {
+    return "Please verify your email before continuing.";
+  }
+  if (normalized.includes("invalid login credentials")) {
+    return "Invalid email or password.";
+  }
+  if (normalized.includes("password should be at least") || normalized.includes("weak password")) {
+    return "Please choose a stronger password.";
+  }
+  if (normalized.includes("rate limit")) {
+    return "Please wait a moment before trying again.";
+  }
+  if (normalized.includes("already registered") || normalized.includes("already exists")) {
+    return "An account with this email already exists.";
+  }
+
+  return fallback;
 }
 
 async function parseAuthResponse(response: Response) {
@@ -119,6 +165,10 @@ function saveSession(session: SupabaseSession | null) {
   }
 }
 
+export function isEmailVerified(user: SupabaseUser | null | undefined) {
+  return Boolean(user?.email_confirmed_at ?? user?.confirmed_at);
+}
+
 export function getStoredSession() {
   if (!isBrowser()) {
     return null;
@@ -142,24 +192,27 @@ export async function signUpWithEmail(
   password: string,
   fullName?: string,
 ) {
-  const { url } = requireSupabaseConfig();
-  const response = await fetch(`${url}/auth/v1/signup`, {
+  const response = await fetch(authEndpoint("/auth/v1/signup", "/auth/callback"), {
     method: "POST",
     headers: authHeaders(),
     body: JSON.stringify({
       email,
       password,
       data: fullName ? { full_name: fullName } : undefined,
+      options: {
+        email_redirect_to: authRedirectUrl("/auth/callback"),
+      },
     }),
   });
   const payload = await parseAuthResponse(response);
 
   if (!response.ok) {
-    throw new Error(getAuthErrorMessage(payload, "Unable to create account."));
+    const message = getAuthErrorMessage(payload, "Unable to create account.");
+    throw new Error(friendlyAuthError(message, message));
   }
 
   const session = typeof payload === "string" ? null : toSession(payload);
-  saveSession(session);
+  saveSession(session && isEmailVerified(session.user) ? session : null);
   return { session, user: typeof payload === "string" ? undefined : payload.user };
 }
 
@@ -173,16 +226,145 @@ export async function signInWithPassword(email: string, password: string) {
   const payload = await parseAuthResponse(response);
 
   if (!response.ok || typeof payload === "string") {
-    throw new Error(getAuthErrorMessage(payload, "Unable to sign in."));
+    const message = getAuthErrorMessage(payload, "Unable to sign in.");
+    throw new Error(friendlyAuthError(message, message));
   }
 
   const session = toSession(payload);
   if (!session) {
-    throw new Error("Supabase did not return a user session.");
+    throw new Error("Unable to start your session. Please try again.");
+  }
+
+  if (!isEmailVerified(session.user)) {
+    saveSession(null);
+    throw new Error("Please verify your email before continuing.");
   }
 
   saveSession(session);
   return session;
+}
+
+export async function resendVerificationEmail(email: string): Promise<AuthActionResult> {
+  const response = await fetch(authEndpoint("/auth/v1/resend", "/auth/callback"), {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({
+      type: "signup",
+      email,
+      options: {
+        email_redirect_to: authRedirectUrl("/auth/callback"),
+      },
+    }),
+  });
+  const payload = await parseAuthResponse(response);
+  if (!response.ok) {
+    const message = getAuthErrorMessage(payload, "Unable to resend verification email.");
+    throw new Error(friendlyAuthError(message, message));
+  }
+  return { ok: true };
+}
+
+export async function sendPasswordResetEmail(email: string): Promise<AuthActionResult> {
+  const response = await fetch(authEndpoint("/auth/v1/recover", "/reset-password"), {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({
+      email,
+      gotrue_meta_security: {},
+      redirect_to: authRedirectUrl("/reset-password"),
+    }),
+  });
+  const payload = await parseAuthResponse(response);
+  if (!response.ok) {
+    const message = getAuthErrorMessage(payload, "Unable to send password reset email.");
+    if (message.toLowerCase().includes("not found")) {
+      return { ok: true };
+    }
+    throw new Error(friendlyAuthError(message, message));
+  }
+  return { ok: true };
+}
+
+async function fetchCurrentUser(accessToken: string) {
+  const { url } = requireSupabaseConfig();
+  const response = await fetch(`${url}/auth/v1/user`, {
+    method: "GET",
+    headers: authHeaders(accessToken),
+  });
+  const payload = await parseAuthResponse(response);
+  const user =
+    typeof payload === "string"
+      ? null
+      : payload.user ?? ("id" in payload ? (payload as unknown as SupabaseUser) : null);
+  if (!response.ok || !user) {
+    const message = getAuthErrorMessage(payload, "Unable to verify your session.");
+    throw new Error(friendlyAuthError(message, message));
+  }
+  return user;
+}
+
+export async function storeSessionFromUrl() {
+  if (!isBrowser()) {
+    return { session: null, type: null as string | null, error: null as string | null };
+  }
+
+  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  const searchParams = new URLSearchParams(window.location.search);
+  const errorDescription =
+    hashParams.get("error_description") ??
+    searchParams.get("error_description") ??
+    hashParams.get("error") ??
+    searchParams.get("error");
+  if (errorDescription) {
+    return {
+      session: null,
+      type: hashParams.get("type") ?? searchParams.get("type"),
+      error: friendlyAuthError(errorDescription, "Unable to complete authentication."),
+    };
+  }
+
+  const accessToken = hashParams.get("access_token");
+  if (!accessToken) {
+    return { session: null, type: searchParams.get("type"), error: null };
+  }
+
+  const user = await fetchCurrentUser(accessToken);
+  const expiresIn = Number(hashParams.get("expires_in") ?? 3600);
+  const session: SupabaseSession = {
+    access_token: accessToken,
+    refresh_token: hashParams.get("refresh_token") ?? undefined,
+    token_type: hashParams.get("token_type") ?? "bearer",
+    expires_at: Math.floor(Date.now() / 1000) + expiresIn,
+    user,
+  };
+  saveSession(session);
+  window.history.replaceState(null, document.title, window.location.pathname);
+  return { session, type: hashParams.get("type"), error: null };
+}
+
+export async function updateCurrentUserPassword(password: string) {
+  const session = await refreshStoredSession();
+  if (!session?.access_token) {
+    throw new Error("Please sign in again before changing your password.");
+  }
+
+  const { url } = requireSupabaseConfig();
+  const response = await fetch(`${url}/auth/v1/user`, {
+    method: "PUT",
+    headers: authHeaders(session.access_token),
+    body: JSON.stringify({ password }),
+  });
+  const payload = await parseAuthResponse(response);
+  if (!response.ok || typeof payload === "string") {
+    const message = getAuthErrorMessage(payload, "Unable to update password.");
+    throw new Error(friendlyAuthError(message, message));
+  }
+
+  const nextSession = toSession(payload);
+  if (nextSession) {
+    saveSession(nextSession);
+  }
+  return { ok: true };
 }
 
 export async function refreshStoredSession() {

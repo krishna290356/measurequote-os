@@ -2,6 +2,17 @@
 
 ## 2026-07-03
 
+### Production Authentication Completion
+
+- Added Supabase Auth email verification flow with signup redirect to a verification notice, resend verification email action, and auth callback handling.
+- Prevented unverified signed-in users from entering protected app routes until their email is verified.
+- Added Forgot Password and Reset Password pages using Supabase password recovery and password update flows.
+- Added Account Security password-change form in Settings for logged-in users.
+- Preserved the required session routing flow: logged out users go to Login, logged-in users without a company go to Company Setup, and logged-in users with a company go to Dashboard.
+- Kept company, client, project, measurement, BOQ, quotation, PDF, gallery, dashboard logic, backend logic, database logic, routing targets, and calculations unchanged.
+- Validation: ran `tsc --noEmit` for the frontend successfully.
+- Testing checklist: new signup sends verification email; unverified user cannot enter app; resend verification works; verified user can sign in; forgot password email sends; reset link sets a new password; new password works; Settings password change works; logged-out users go to Login; logged-in users without company go to Company Setup; logged-in users with company go to Dashboard.
+
 ### Permanent Quotation Numbering Fix
 
 - Added a repair migration for `quotation_number_sequences` that creates the table when missing, backfills per-company/year next sequences from existing quotation numbers, and seeds current-year rows for companies without quotations.

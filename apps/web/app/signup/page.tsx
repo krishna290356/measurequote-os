@@ -25,7 +25,11 @@ export default function SignupPage() {
     setIsSubmitting(true);
     setError(null);
     try {
-      await signUp(email, password, fullName);
+      const result = await signUp(email, password, fullName);
+      if (result.needsEmailVerification) {
+        router.replace(`/verify-email?email=${encodeURIComponent(result.email)}`);
+        return;
+      }
       router.replace("/onboarding/company");
     } catch (caughtError) {
       setError(caughtError instanceof Error ? caughtError.message : "Unable to create account.");
@@ -44,7 +48,7 @@ export default function SignupPage() {
           <div>
             <CardTitle className="text-2xl">Create your account</CardTitle>
             <CardDescription>
-              Start with Supabase Auth, then set up your first company workspace.
+              Create your account, verify your email, then set up your company workspace.
             </CardDescription>
           </div>
         </CardHeader>
