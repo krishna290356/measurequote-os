@@ -14,11 +14,13 @@ from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
+from reportlab.lib.utils import ImageReader
 from reportlab.graphics.shapes import Circle, Drawing, String
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas as pdf_canvas
 from reportlab.platypus import (
+    Flowable,
     Image,
     KeepTogether,
     Paragraph,
@@ -32,6 +34,9 @@ API_ROOT = Path(__file__).resolve().parents[2]
 GENERATED_PDF_DIR = API_ROOT / "generated_pdfs"
 PDF_URL_PREFIX = "generated_pdfs"
 COMPANY_ASSETS_BUCKET = "company-assets"
+PDF_ASSETS_DIR = API_ROOT / "app" / "assets" / "pdf"
+PDF_ICON_DIR = PDF_ASSETS_DIR / "icons"
+PDF_HEADER_BG_PATH = PDF_ASSETS_DIR / "header-bg.png"
 ACCENT_COLOR = colors.HexColor("#B78A55")
 INK_COLOR = colors.HexColor("#111827")
 MUTED_COLOR = colors.HexColor("#64748B")
@@ -155,11 +160,11 @@ def _build_styles() -> tuple[dict[str, ParagraphStyle], str, str]:
             name="HeaderCompanyName",
             parent=sample_styles["Normal"],
             fontName="Helvetica-Bold",
-            fontSize=24,
-            leading=26,
+            fontSize=25,
+            leading=30,
             textColor=PREMIUM_NAVY,
-            alignment=TA_LEFT,
-            spaceAfter=4,
+            alignment=TA_CENTER,
+            spaceAfter=0,
         ),
         "HeaderTagline": ParagraphStyle(
             name="HeaderTagline",
@@ -181,8 +186,8 @@ def _build_styles() -> tuple[dict[str, ParagraphStyle], str, str]:
         "HeaderInfoValue": ParagraphStyle(
             name="HeaderInfoValue",
             parent=sample_styles["Normal"],
-            fontSize=6.7,
-            leading=8.2,
+            fontSize=6.8,
+            leading=8.4,
             textColor=PREMIUM_INK,
         ),
         "DocumentTitle": ParagraphStyle(
@@ -401,6 +406,125 @@ def _hex(color: colors.Color) -> str:
     return f"#{int(color.red * 255):02X}{int(color.green * 255):02X}{int(color.blue * 255):02X}"
 
 
+def _pdf_icon_path(name: str) -> Path | None:
+    path = PDF_ICON_DIR / name
+    return path if path.exists() else None
+
+
+class _IconBadge(Flowable):
+    def __init__(self, icon_path: Path, *, size: float, icon_scale: float = 0.55) -> None:
+        super().__init__()
+        self.icon_path = icon_path
+        self.width = size
+        self.height = size
+        self.icon_size = size * icon_scale
+
+    def wrap(self, availWidth: float, availHeight: float) -> tuple[float, float]:
+        return self.width, self.height
+
+    def draw(self) -> None:
+        radius = self.width / 2
+        self.canv.saveState()
+        self.canv.setFillColor(PREMIUM_GOLD)
+        self.canv.setStrokeColor(PREMIUM_GOLD)
+        self.canv.circle(radius, radius, radius, fill=1, stroke=0)
+        try:
+            image = ImageReader(str(self.icon_path))
+            offset = (self.width - self.icon_size) / 2
+            self.canv.drawImage(
+                image,
+                offset,
+                offset,
+                width=self.icon_size,
+                height=self.icon_size,
+                preserveAspectRatio=True,
+                mask="auto",
+            )
+        except Exception:
+            pass
+        self.canv.restoreState()
+
+
+class _PillLabel(Flowable):
+    def __init__(self, text: str, *, width: float, height: float, font_size: float = 8.5) -> None:
+        super().__init__()
+        self.text = text
+        self.width = width
+        self.height = height
+        self.font_size = font_size
+
+    def wrap(self, availWidth: float, availHeight: float) -> tuple[float, float]:
+        return self.width, self.height
+
+    def draw(self) -> None:
+        radius = self.height / 2
+        self.canv.saveState()
+        self.canv.setFillColor(PREMIUM_NAVY)
+        self.canv.roundRect(0, 0, self.width, self.height, radius, fill=1, stroke=0)
+        self.canv.setFillColor(colors.white)
+        self.canv.setFont("Helvetica-Bold", self.font_size)
+        self.canv.drawString(8, (self.height - self.font_size) / 2 + 1.3, self.text)
+        self.canv.restoreState()
+
+
+class _HeaderBanner(Flowable):
+    def __init__(
+        self,
+        content: Table,
+        *,
+        width: float,
+        height: float,
+        right_start: float,
+        right_width: float,
+        background_path: Path | None,
+    ) -> None:
+        super().__init__()
+        self.content = content
+        self.width = width
+        self.height = height
+        self.right_start = right_start
+        self.right_width = right_width
+        self.background_path = background_path
+        self._content_size = (width, height)
+
+    def wrap(self, availWidth: float, availHeight: float) -> tuple[float, float]:
+        self._content_size = self.content.wrap(availWidth, availHeight)
+        return self.width, self.height
+
+    def draw(self) -> None:
+        self.canv.saveState()
+        self.canv.setFillColor(colors.white)
+        self.canv.rect(0, 0, self.width, self.height, fill=1, stroke=0)
+        if self.background_path is not None and self.background_path.exists():
+            try:
+                self.canv.saveState()
+                if hasattr(self.canv, "setFillAlpha"):
+                    self.canv.setFillAlpha(0.09)
+                self.canv.drawImage(
+                    str(self.background_path),
+                    self.right_start,
+                    0,
+                    width=self.right_width,
+                    height=self.height,
+                    preserveAspectRatio=True,
+                    anchor="c",
+                    mask="auto",
+                )
+                self.canv.restoreState()
+            except Exception:
+                pass
+        content_width, content_height = self._content_size
+        self.content.drawOn(self.canv, 0, max((self.height - content_height) / 2, 0))
+        self.canv.restoreState()
+
+
+def _icon_badge(name: str, *, size: float, icon_scale: float = 0.55) -> Flowable:
+    icon_path = _pdf_icon_path(name)
+    if icon_path is None:
+        return Spacer(size, size)
+    return _IconBadge(icon_path, size=size, icon_scale=icon_scale)
+
+
 def _circle_badge(
     text: str,
     *,
@@ -433,6 +557,14 @@ def _initials(value: str) -> str:
     return "".join(part[0] for part in parts[:2]).upper()
 
 
+def _header_company_name_text(company_name: str) -> str:
+    words = [word for word in re.split(r"\s+", company_name.strip()) if word]
+    if len(words) <= 1:
+        return escape(company_name)
+    midpoint = max(1, len(words) // 2)
+    return f"{escape(' '.join(words[:midpoint]))}<br/>{escape(' '.join(words[midpoint:]))}"
+
+
 def _logo_fallback(company_name: str, styles: dict[str, ParagraphStyle]) -> Table:
     initials = _initials(company_name)
     mark = Paragraph(
@@ -441,8 +573,8 @@ def _logo_fallback(company_name: str, styles: dict[str, ParagraphStyle]) -> Tabl
             name="LogoFallbackMark",
             parent=styles["Body"],
             fontName="Helvetica-Bold",
-            fontSize=18,
-            leading=21,
+            fontSize=23,
+            leading=27,
             alignment=TA_CENTER,
             textColor=PREMIUM_GOLD,
         ),
@@ -453,13 +585,13 @@ def _logo_fallback(company_name: str, styles: dict[str, ParagraphStyle]) -> Tabl
             name="LogoFallbackName",
             parent=styles["Muted"],
             fontName="Helvetica-Bold",
-            fontSize=6.8,
-            leading=8.5,
+            fontSize=7.4,
+            leading=9,
             alignment=TA_CENTER,
             textColor=PREMIUM_NAVY,
         ),
     )
-    table = Table([[mark], [name]], colWidths=[30 * mm], hAlign="CENTER")
+    table = Table([[mark], [name]], colWidths=[38 * mm], hAlign="CENTER")
     table.setStyle(
         TableStyle(
             [
@@ -487,11 +619,11 @@ def _header_info_table(
 ) -> Table | Spacer:
     rows: list[list[Any]] = []
     for icon, label, value in (
-        ("A", "ADDRESS", address),
-        ("T", "TEL", phone),
-        ("M", "MAIL", email),
-        ("W", "WEB", website),
-        ("G", "GST NO", gst_number),
+        ("location.png", "ADDRESS", address),
+        ("phone.png", "TEL", phone),
+        ("email.png", "MAIL", email),
+        ("website.png", "WEB", website),
+        ("gst.png", "GST NO", gst_number),
     ):
         if value:
             label_value = (
@@ -500,7 +632,7 @@ def _header_info_table(
             )
             rows.append(
                 [
-                    _circle_badge(icon, size=4.2 * mm, fill_color=PREMIUM_GOLD, font_size=5.5),
+                    _icon_badge(icon, size=5.4 * mm, icon_scale=0.58),
                     Paragraph(label_value, styles["HeaderInfoValue"]),
                 ]
             )
@@ -508,7 +640,7 @@ def _header_info_table(
     if not rows:
         return Spacer(1, 0)
 
-    table = Table(rows, colWidths=[6 * mm, 62 * mm], hAlign="LEFT")
+    table = Table(rows, colWidths=[7.2 * mm, 61 * mm], hAlign="LEFT")
     table.setStyle(
         TableStyle(
             [
@@ -526,7 +658,6 @@ def _header_info_table(
 def _premium_header(
     *,
     company_name: str,
-    tagline: str,
     logo: Image | None,
     address: str,
     phone: str,
@@ -534,15 +665,13 @@ def _premium_header(
     website: str,
     gst_number: str,
     styles: dict[str, ParagraphStyle],
+    width: float,
 ) -> list[Any]:
     logo_content: Any = logo if logo is not None else _logo_fallback(company_name, styles)
     if logo is not None:
         logo.hAlign = "CENTER"
 
-    center_content = [
-        Paragraph(escape(company_name), styles["HeaderCompanyName"]),
-        Paragraph(escape(tagline), styles["HeaderTagline"]),
-    ]
+    center_content = Paragraph(_header_company_name_text(company_name), styles["HeaderCompanyName"])
     right_content = _header_info_table(
         address=address,
         phone=phone,
@@ -551,21 +680,26 @@ def _premium_header(
         gst_number=gst_number,
         styles=styles,
     )
+    header_height = 48 * mm
+    logo_width = 40 * mm
+    separator_width = 0.45 * mm
+    center_width = 68 * mm
+    right_width = width - logo_width - (separator_width * 2) - center_width
     header = Table(
         [[logo_content, "", center_content, "", right_content]],
-        colWidths=[32 * mm, 0.6 * mm, 58 * mm, 0.6 * mm, 70.8 * mm],
+        colWidths=[logo_width, separator_width, center_width, separator_width, right_width],
+        rowHeights=[header_height],
     )
     header.setStyle(
         TableStyle(
             [
-                ("BACKGROUND", (0, 0), (-1, -1), colors.white),
                 ("BACKGROUND", (1, 0), (1, 0), PREMIUM_GOLD),
                 ("BACKGROUND", (3, 0), (3, 0), PREMIUM_GOLD),
                 ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                ("LEFTPADDING", (0, 0), (-1, -1), 4),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-                ("TOPPADDING", (0, 0), (-1, -1), 8),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+                ("LEFTPADDING", (0, 0), (-1, -1), 7),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+                ("TOPPADDING", (0, 0), (-1, -1), 7),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
                 ("LEFTPADDING", (1, 0), (1, 0), 0),
                 ("RIGHTPADDING", (1, 0), (1, 0), 0),
                 ("LEFTPADDING", (3, 0), (3, 0), 0),
@@ -573,9 +707,17 @@ def _premium_header(
             ]
         )
     )
+    banner = _HeaderBanner(
+        header,
+        width=width,
+        height=header_height,
+        right_start=logo_width + separator_width + center_width + separator_width,
+        right_width=right_width,
+        background_path=PDF_HEADER_BG_PATH,
+    )
     divider = Table(
         [[""]],
-        colWidths=[162 * mm],
+        colWidths=[width],
         style=TableStyle(
             [
                 ("BACKGROUND", (0, 0), (-1, -1), PREMIUM_GOLD),
@@ -585,29 +727,26 @@ def _premium_header(
             ]
         ),
     )
-    return [header, divider, Spacer(1, 9)]
+    return [banner, divider, Spacer(1, 11)]
 
 
 def _details_card(
     *,
     title: str,
-    icon_text: str,
+    icon_name: str,
     fields: list[tuple[str, Any, str]],
     styles: dict[str, ParagraphStyle],
 ) -> Table:
     header = Table(
-        [[_circle_badge(icon_text, size=9 * mm, fill_color=PREMIUM_GOLD, font_size=7), Paragraph(title, styles["DetailPill"])]],
-        colWidths=[10 * mm, 42 * mm],
+        [[_icon_badge(icon_name, size=9.6 * mm, icon_scale=0.54), _PillLabel(title, width=36 * mm, height=6.8 * mm)]],
+        colWidths=[10.4 * mm, 39 * mm],
     )
     header.setStyle(
         TableStyle(
             [
-                ("BACKGROUND", (1, 0), (1, 0), PREMIUM_NAVY),
                 ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
                 ("LEFTPADDING", (0, 0), (-1, -1), 0),
                 ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-                ("LEFTPADDING", (1, 0), (1, 0), 7),
-                ("RIGHTPADDING", (1, 0), (1, 0), 7),
                 ("TOPPADDING", (0, 0), (-1, -1), 0),
                 ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
             ]
@@ -627,13 +766,14 @@ def _details_card(
         ("SPAN", (0, 0), (-1, 0)),
         ("BACKGROUND", (0, 0), (-1, -1), colors.white),
         ("BOX", (0, 0), (-1, -1), 0.45, PREMIUM_BORDER),
+        ("ROUNDEDCORNERS", [5]),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("LEFTPADDING", (0, 0), (-1, -1), 9),
         ("RIGHTPADDING", (0, 0), (-1, -1), 9),
-        ("TOPPADDING", (0, 0), (-1, -1), 7),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+        ("TOPPADDING", (0, 0), (-1, -1), 8),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
         ("TOPPADDING", (0, 0), (-1, 0), 0),
-        ("BOTTOMPADDING", (0, 0), (-1, 0), 8),
+        ("BOTTOMPADDING", (0, 0), (-1, 0), 9),
     ]
     for row_index in range(1, len(rows) - 1):
         style_commands.append(("LINEBELOW", (0, row_index), (-1, row_index), 0.3, PREMIUM_BORDER))
@@ -1152,13 +1292,12 @@ def generate_quotation_pdf(
     company_email = _text(company.get("email"), "")
     company_website = _text(company.get("website"), "")
     company_gst = _text(company.get("gst_number"), "")
-    company_tagline = _upper_text(company.get("tagline"), "CRAFTING SPACES, DEFINING LIFESTYLES")
     footer_address = company_address or company_name
     footer_contact = " | ".join(part for part in [company_phone, company_email] if part) or "MEASUREQUOTE OS"
     logo, logo_temp_path = _logo_image(
         company["logo_url"] if "logo_url" in company else None,
-        max_width=30 * mm,
-        max_height=30 * mm,
+        max_width=54 * mm,
+        max_height=42 * mm,
     )
     seal, seal_temp_path = _logo_image(company.get("digital_seal_url"), max_width=34 * mm, max_height=24 * mm)
     upi_qr, upi_qr_temp_path = _logo_image(company.get("upi_qr_url"), max_width=30 * mm, max_height=30 * mm)
@@ -1172,7 +1311,6 @@ def generate_quotation_pdf(
     story.extend(
         _premium_header(
             company_name=company_name,
-            tagline=company_tagline,
             logo=logo,
             address=company_address,
             phone=company_phone,
@@ -1180,13 +1318,14 @@ def generate_quotation_pdf(
             website=company_website,
             gst_number=company_gst,
             styles=styles,
+            width=doc.width,
         )
     )
 
     client = client or {}
     client_card = _details_card(
         title="CLIENT DETAILS",
-        icon_text="C",
+        icon_name="client.png",
         fields=[
             ("CLIENT", client.get("name"), "-"),
             ("PHONE", client.get("phone"), "-"),
@@ -1197,7 +1336,7 @@ def generate_quotation_pdf(
     )
     project_card = _details_card(
         title="PROJECT DETAILS",
-        icon_text="P",
+        icon_name="project.png",
         fields=[
             ("PROJECT", project.get("name"), "-"),
             ("TYPE", project.get("project_type"), "-"),
