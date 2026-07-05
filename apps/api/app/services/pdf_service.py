@@ -479,6 +479,7 @@ class _HeaderBanner(Flowable):
         right_start: float,
         right_width: float,
         background_path: Path | None,
+        top_extension: float = 0,
         separator_positions: list[float] | None = None,
         background_opacity: float = 0.17,
     ) -> None:
@@ -488,6 +489,7 @@ class _HeaderBanner(Flowable):
         self.draw_width = draw_width
         self.height = height
         self.draw_x_offset = draw_x_offset
+        self.top_extension = top_extension
         self.right_start = right_start
         self.right_width = right_width
         self.background_path = background_path
@@ -521,11 +523,15 @@ class _HeaderBanner(Flowable):
                 self.canv.restoreState()
             except Exception:
                 pass
-        self.canv.setFillColor(PREMIUM_GOLD)
-        for separator_x in self.separator_positions:
-            self.canv.rect(self.draw_x_offset + separator_x, 0, 0.45 * mm, self.height, fill=1, stroke=0)
         content_width, content_height = self._content_size
         self.content.drawOn(self.canv, self.draw_x_offset, max((self.height - content_height) / 2, 0))
+        header_bottom_y = 0
+        header_top_y = self.height + self.top_extension
+        self.canv.setStrokeColor(PREMIUM_GOLD)
+        self.canv.setLineWidth(0.45 * mm)
+        for separator_x in self.separator_positions:
+            separator_canvas_x = self.draw_x_offset + separator_x
+            self.canv.line(separator_canvas_x, header_top_y, separator_canvas_x, header_bottom_y)
         self.canv.restoreState()
 
 
@@ -697,6 +703,7 @@ def _premium_header(
     width: float,
     page_width: float,
     left_margin: float,
+    top_margin: float,
 ) -> list[Any]:
     logo_content: Any = logo if logo is not None else _logo_fallback(company_name, styles)
     if logo is not None:
@@ -724,8 +731,6 @@ def _premium_header(
     header.setStyle(
         TableStyle(
             [
-                ("BACKGROUND", (1, 0), (1, 0), PREMIUM_GOLD),
-                ("BACKGROUND", (3, 0), (3, 0), PREMIUM_GOLD),
                 ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
                 ("LEFTPADDING", (0, 0), (-1, -1), 6),
                 ("RIGHTPADDING", (0, 0), (-1, -1), 6),
@@ -755,6 +760,7 @@ def _premium_header(
         right_start=logo_width + separator_width + center_width + separator_width,
         right_width=right_width,
         background_path=PDF_HEADER_BG_PATH,
+        top_extension=top_margin,
         separator_positions=[logo_width, logo_width + separator_width + center_width],
         background_opacity=0.18,
     )
@@ -1357,6 +1363,7 @@ def generate_quotation_pdf(
             width=doc.width,
             page_width=A4[0],
             left_margin=doc.leftMargin,
+            top_margin=doc.topMargin,
         )
     )
 
