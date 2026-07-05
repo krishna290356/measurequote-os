@@ -472,37 +472,45 @@ class _HeaderBanner(Flowable):
         self,
         content: Table,
         *,
-        width: float,
+        flow_width: float,
+        draw_width: float,
         height: float,
+        draw_x_offset: float,
         right_start: float,
         right_width: float,
         background_path: Path | None,
+        separator_positions: list[float] | None = None,
+        background_opacity: float = 0.17,
     ) -> None:
         super().__init__()
         self.content = content
-        self.width = width
+        self.width = flow_width
+        self.draw_width = draw_width
         self.height = height
+        self.draw_x_offset = draw_x_offset
         self.right_start = right_start
         self.right_width = right_width
         self.background_path = background_path
-        self._content_size = (width, height)
+        self.separator_positions = separator_positions or []
+        self.background_opacity = background_opacity
+        self._content_size = (draw_width, height)
 
     def wrap(self, availWidth: float, availHeight: float) -> tuple[float, float]:
-        self._content_size = self.content.wrap(availWidth, availHeight)
+        self._content_size = self.content.wrap(self.draw_width, availHeight)
         return self.width, self.height
 
     def draw(self) -> None:
         self.canv.saveState()
         self.canv.setFillColor(colors.white)
-        self.canv.rect(0, 0, self.width, self.height, fill=1, stroke=0)
+        self.canv.rect(self.draw_x_offset, 0, self.draw_width, self.height, fill=1, stroke=0)
         if self.background_path is not None and self.background_path.exists():
             try:
                 self.canv.saveState()
                 if hasattr(self.canv, "setFillAlpha"):
-                    self.canv.setFillAlpha(0.09)
+                    self.canv.setFillAlpha(self.background_opacity)
                 self.canv.drawImage(
                     str(self.background_path),
-                    self.right_start,
+                    self.draw_x_offset + self.right_start,
                     0,
                     width=self.right_width,
                     height=self.height,
@@ -513,8 +521,29 @@ class _HeaderBanner(Flowable):
                 self.canv.restoreState()
             except Exception:
                 pass
+        self.canv.setFillColor(PREMIUM_GOLD)
+        for separator_x in self.separator_positions:
+            self.canv.rect(self.draw_x_offset + separator_x, 0, 0.45 * mm, self.height, fill=1, stroke=0)
         content_width, content_height = self._content_size
-        self.content.drawOn(self.canv, 0, max((self.height - content_height) / 2, 0))
+        self.content.drawOn(self.canv, self.draw_x_offset, max((self.height - content_height) / 2, 0))
+        self.canv.restoreState()
+
+
+class _FullBleedGoldDivider(Flowable):
+    def __init__(self, *, flow_width: float, draw_width: float, draw_x_offset: float, height: float = 3.2 * mm) -> None:
+        super().__init__()
+        self.width = flow_width
+        self.draw_width = draw_width
+        self.draw_x_offset = draw_x_offset
+        self.height = height
+
+    def wrap(self, availWidth: float, availHeight: float) -> tuple[float, float]:
+        return self.width, self.height
+
+    def draw(self) -> None:
+        self.canv.saveState()
+        self.canv.setFillColor(PREMIUM_GOLD)
+        self.canv.rect(self.draw_x_offset, 0, self.draw_width, self.height, fill=1, stroke=0)
         self.canv.restoreState()
 
 
@@ -573,8 +602,8 @@ def _logo_fallback(company_name: str, styles: dict[str, ParagraphStyle]) -> Tabl
             name="LogoFallbackMark",
             parent=styles["Body"],
             fontName="Helvetica-Bold",
-            fontSize=23,
-            leading=27,
+            fontSize=31,
+            leading=35,
             alignment=TA_CENTER,
             textColor=PREMIUM_GOLD,
         ),
@@ -585,13 +614,13 @@ def _logo_fallback(company_name: str, styles: dict[str, ParagraphStyle]) -> Tabl
             name="LogoFallbackName",
             parent=styles["Muted"],
             fontName="Helvetica-Bold",
-            fontSize=7.4,
-            leading=9,
+            fontSize=8.6,
+            leading=10.5,
             alignment=TA_CENTER,
             textColor=PREMIUM_NAVY,
         ),
     )
-    table = Table([[mark], [name]], colWidths=[38 * mm], hAlign="CENTER")
+    table = Table([[mark], [name]], colWidths=[58 * mm], hAlign="CENTER")
     table.setStyle(
         TableStyle(
             [
@@ -666,6 +695,8 @@ def _premium_header(
     gst_number: str,
     styles: dict[str, ParagraphStyle],
     width: float,
+    page_width: float,
+    left_margin: float,
 ) -> list[Any]:
     logo_content: Any = logo if logo is not None else _logo_fallback(company_name, styles)
     if logo is not None:
@@ -680,11 +711,11 @@ def _premium_header(
         gst_number=gst_number,
         styles=styles,
     )
-    header_height = 48 * mm
-    logo_width = 40 * mm
+    header_height = 52 * mm
+    logo_width = 67 * mm
     separator_width = 0.45 * mm
-    center_width = 68 * mm
-    right_width = width - logo_width - (separator_width * 2) - center_width
+    center_width = 72 * mm
+    right_width = page_width - logo_width - (separator_width * 2) - center_width
     header = Table(
         [[logo_content, "", center_content, "", right_content]],
         colWidths=[logo_width, separator_width, center_width, separator_width, right_width],
@@ -696,36 +727,41 @@ def _premium_header(
                 ("BACKGROUND", (1, 0), (1, 0), PREMIUM_GOLD),
                 ("BACKGROUND", (3, 0), (3, 0), PREMIUM_GOLD),
                 ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                ("LEFTPADDING", (0, 0), (-1, -1), 7),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 7),
-                ("TOPPADDING", (0, 0), (-1, -1), 7),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+                ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                ("TOPPADDING", (0, 0), (-1, -1), 5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+                ("LEFTPADDING", (0, 0), (0, 0), 2),
+                ("RIGHTPADDING", (0, 0), (0, 0), 2),
+                ("TOPPADDING", (0, 0), (0, 0), 0),
+                ("BOTTOMPADDING", (0, 0), (0, 0), 0),
                 ("LEFTPADDING", (1, 0), (1, 0), 0),
                 ("RIGHTPADDING", (1, 0), (1, 0), 0),
+                ("TOPPADDING", (1, 0), (1, 0), 0),
+                ("BOTTOMPADDING", (1, 0), (1, 0), 0),
                 ("LEFTPADDING", (3, 0), (3, 0), 0),
                 ("RIGHTPADDING", (3, 0), (3, 0), 0),
+                ("TOPPADDING", (3, 0), (3, 0), 0),
+                ("BOTTOMPADDING", (3, 0), (3, 0), 0),
             ]
         )
     )
     banner = _HeaderBanner(
         header,
-        width=width,
+        flow_width=width,
+        draw_width=page_width,
         height=header_height,
+        draw_x_offset=-left_margin,
         right_start=logo_width + separator_width + center_width + separator_width,
         right_width=right_width,
         background_path=PDF_HEADER_BG_PATH,
+        separator_positions=[logo_width, logo_width + separator_width + center_width],
+        background_opacity=0.18,
     )
-    divider = Table(
-        [[""]],
-        colWidths=[width],
-        style=TableStyle(
-            [
-                ("BACKGROUND", (0, 0), (-1, -1), PREMIUM_GOLD),
-                ("LINEBELOW", (0, 0), (-1, -1), 1.25, PREMIUM_GOLD),
-                ("TOPPADDING", (0, 0), (-1, -1), 0),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
-            ]
-        ),
+    divider = _FullBleedGoldDivider(
+        flow_width=width,
+        draw_width=page_width,
+        draw_x_offset=-left_margin,
     )
     return [banner, divider, Spacer(1, 11)]
 
@@ -1296,8 +1332,8 @@ def generate_quotation_pdf(
     footer_contact = " | ".join(part for part in [company_phone, company_email] if part) or "MEASUREQUOTE OS"
     logo, logo_temp_path = _logo_image(
         company["logo_url"] if "logo_url" in company else None,
-        max_width=54 * mm,
-        max_height=42 * mm,
+        max_width=64 * mm,
+        max_height=50 * mm,
     )
     seal, seal_temp_path = _logo_image(company.get("digital_seal_url"), max_width=34 * mm, max_height=24 * mm)
     upi_qr, upi_qr_temp_path = _logo_image(company.get("upi_qr_url"), max_width=30 * mm, max_height=30 * mm)
@@ -1319,6 +1355,8 @@ def generate_quotation_pdf(
             gst_number=company_gst,
             styles=styles,
             width=doc.width,
+            page_width=A4[0],
+            left_margin=doc.leftMargin,
         )
     )
 
