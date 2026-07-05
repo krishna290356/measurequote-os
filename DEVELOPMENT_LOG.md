@@ -2,6 +2,17 @@
 
 ## 2026-07-03
 
+### Company Financial Details and PDF Payment Section
+
+- Added company payment profile fields for bank account holder, bank name, account number, IFSC, branch, UPI ID, UPI QR URL, and payment terms.
+- Extended backend company create, update, and read schemas/endpoints with explicit canonical projections for the new payment fields.
+- Added Supabase migration `0005_company_payment_details.sql` to add the payment fields without changing existing relationships.
+- Added Settings Payment Details UI with editable bank/UPI fields, UPI QR upload to the existing `company-assets` bucket, preview support, and immediate company state refresh after save.
+- Added a premium Payment Details block near the end of quotation PDFs that gracefully hides empty fields and renders the UPI QR code when available.
+- Preserved authentication, clients, projects, rooms, measurements, BOQ calculations, quotation calculations, quotation numbering, PDF totals, GST calculations, logo upload, and digital seal upload behavior.
+- Validation: ran frontend `tsc --noEmit` successfully and compiled touched backend company/PDF modules with bundled Python successfully.
+- Testing checklist: save bank details; refresh and confirm values remain; upload UPI QR and confirm preview; generate quotation PDF and confirm payment details appear; confirm old companies without bank details still generate PDFs; confirm logo and digital seal upload still work.
+
 ### Global Workspace Search
 
 - Replaced the inert dashboard/header search input with a real company-scoped global search dropdown.

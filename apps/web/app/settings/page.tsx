@@ -13,7 +13,7 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { companyAssetPublicUrl, uploadCompanyLogo, uploadCompanySeal } from "@/lib/company-assets";
+import { companyAssetPublicUrl, uploadCompanyLogo, uploadCompanySeal, uploadCompanyUpiQr } from "@/lib/company-assets";
 import { masterDataApi, type Company, type CompanyPayload, type UnitSystem } from "@/lib/master-data-api";
 import { updateCurrentUserPassword } from "@/lib/supabase-auth";
 
@@ -41,6 +41,8 @@ export default function SettingsPage() {
   const [logoPreviewUrl, setLogoPreviewUrl] = useState<string | null>(null);
   const [sealFile, setSealFile] = useState<File | null>(null);
   const [sealPreviewUrl, setSealPreviewUrl] = useState<string | null>(null);
+  const [upiQrFile, setUpiQrFile] = useState<File | null>(null);
+  const [upiQrPreviewUrl, setUpiQrPreviewUrl] = useState<string | null>(null);
   const [passwordMessage, setPasswordMessage] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [isPasswordSubmitting, setIsPasswordSubmitting] = useState(false);
@@ -53,8 +55,11 @@ export default function SettingsPage() {
       if (sealPreviewUrl?.startsWith("blob:")) {
         URL.revokeObjectURL(sealPreviewUrl);
       }
+      if (upiQrPreviewUrl?.startsWith("blob:")) {
+        URL.revokeObjectURL(upiQrPreviewUrl);
+      }
     };
-  }, [logoPreviewUrl, sealPreviewUrl]);
+  }, [logoPreviewUrl, sealPreviewUrl, upiQrPreviewUrl]);
 
   function resetLogoState(company: Company | null = null) {
     if (logoPreviewUrl?.startsWith("blob:")) {
@@ -67,6 +72,11 @@ export default function SettingsPage() {
     }
     setSealFile(null);
     setSealPreviewUrl(companyAssetPublicUrl(company?.digital_seal_url));
+    if (upiQrPreviewUrl?.startsWith("blob:")) {
+      URL.revokeObjectURL(upiQrPreviewUrl);
+    }
+    setUpiQrFile(null);
+    setUpiQrPreviewUrl(companyAssetPublicUrl(company?.upi_qr_url));
   }
 
   function openCreateModal() {
@@ -109,6 +119,17 @@ export default function SettingsPage() {
     setSealPreviewUrl(file ? URL.createObjectURL(file) : companyAssetPublicUrl(editingCompany?.digital_seal_url));
   }
 
+  function handleUpiQrChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+    setUpiQrFile(file);
+
+    if (upiQrPreviewUrl?.startsWith("blob:")) {
+      URL.revokeObjectURL(upiQrPreviewUrl);
+    }
+
+    setUpiQrPreviewUrl(file ? URL.createObjectURL(file) : companyAssetPublicUrl(editingCompany?.upi_qr_url));
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
@@ -122,6 +143,14 @@ export default function SettingsPage() {
       gst_number: optionalValue(formData.get("gst_number")),
       logo_url: optionalValue(formData.get("logo_url")),
       digital_seal_url: optionalValue(formData.get("digital_seal_url")),
+      bank_account_holder: optionalValue(formData.get("bank_account_holder")),
+      bank_name: optionalValue(formData.get("bank_name")),
+      bank_account_number: optionalValue(formData.get("bank_account_number")),
+      bank_ifsc: optionalValue(formData.get("bank_ifsc")),
+      bank_branch: optionalValue(formData.get("bank_branch")),
+      upi_id: optionalValue(formData.get("upi_id")),
+      upi_qr_url: optionalValue(formData.get("upi_qr_url")),
+      payment_terms: optionalValue(formData.get("payment_terms")),
       default_unit_system: String(formData.get("default_unit_system") ?? "metric") as UnitSystem,
       currency_code: String(formData.get("currency_code") ?? "INR").trim() || "INR",
     };
@@ -144,6 +173,12 @@ export default function SettingsPage() {
       if (sealFile) {
         const sealUrl = await uploadCompanySeal(savedCompany.id, sealFile);
         savedCompany = await masterDataApi.companies.update(savedCompany.id, { digital_seal_url: sealUrl });
+        upsertCompany(savedCompany);
+      }
+
+      if (upiQrFile) {
+        const upiQrUrl = await uploadCompanyUpiQr(savedCompany.id, upiQrFile);
+        savedCompany = await masterDataApi.companies.update(savedCompany.id, { upi_qr_url: upiQrUrl });
         upsertCompany(savedCompany);
       }
 
@@ -345,6 +380,61 @@ export default function SettingsPage() {
 
       <Card>
         <CardHeader>
+          <CardTitle>Payment details</CardTitle>
+          <CardDescription>Bank and UPI details shown automatically on quotation PDFs.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 md:grid-cols-[1fr_auto]">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="rounded-lg border bg-slate-50 p-4">
+              <p className="text-sm font-medium text-slate-950">Bank name</p>
+              <p className="mt-1 text-sm text-slate-500">{selectedCompany?.bank_name ?? "Not set"}</p>
+            </div>
+            <div className="rounded-lg border bg-slate-50 p-4">
+              <p className="text-sm font-medium text-slate-950">Account holder</p>
+              <p className="mt-1 text-sm text-slate-500">{selectedCompany?.bank_account_holder ?? "Not set"}</p>
+            </div>
+            <div className="rounded-lg border bg-slate-50 p-4">
+              <p className="text-sm font-medium text-slate-950">Account number</p>
+              <p className="mt-1 text-sm text-slate-500">{selectedCompany?.bank_account_number ?? "Not set"}</p>
+            </div>
+            <div className="rounded-lg border bg-slate-50 p-4">
+              <p className="text-sm font-medium text-slate-950">IFSC Code</p>
+              <p className="mt-1 text-sm text-slate-500">{selectedCompany?.bank_ifsc ?? "Not set"}</p>
+            </div>
+            <div className="rounded-lg border bg-slate-50 p-4">
+              <p className="text-sm font-medium text-slate-950">Branch</p>
+              <p className="mt-1 text-sm text-slate-500">{selectedCompany?.bank_branch ?? "Optional"}</p>
+            </div>
+            <div className="rounded-lg border bg-slate-50 p-4">
+              <p className="text-sm font-medium text-slate-950">UPI ID</p>
+              <p className="mt-1 text-sm text-slate-500">{selectedCompany?.upi_id ?? "Optional"}</p>
+            </div>
+            <div className="rounded-lg border bg-slate-50 p-4 sm:col-span-2">
+              <p className="text-sm font-medium text-slate-950">Payment terms</p>
+              <p className="mt-1 text-sm text-slate-500">{selectedCompany?.payment_terms ?? "Optional"}</p>
+            </div>
+          </div>
+          <div className="flex min-w-40 flex-col items-center justify-center rounded-lg border bg-slate-50 p-4 text-center">
+            {companyAssetPublicUrl(selectedCompany?.upi_qr_url) ? (
+              <img
+                src={companyAssetPublicUrl(selectedCompany?.upi_qr_url) ?? ""}
+                alt={`${selectedCompany?.name ?? "Company"} UPI QR code`}
+                className="h-28 w-28 rounded-lg border bg-white object-contain p-2"
+              />
+            ) : (
+              <div className="flex h-28 w-28 items-center justify-center rounded-lg border border-dashed bg-white text-xs font-medium text-slate-400">
+                No QR
+              </div>
+            )}
+            <p className="mt-3 text-sm text-slate-500">
+              {selectedCompany?.upi_qr_url ? "UPI QR ready for quotation PDFs" : "No UPI QR uploaded"}
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle>Account security</CardTitle>
           <CardDescription>Change the password for your signed-in account.</CardDescription>
         </CardHeader>
@@ -415,6 +505,21 @@ export default function SettingsPage() {
             name="digital_seal_url"
             defaultValue={editingCompany?.digital_seal_url ?? ""}
           />
+          <TextField
+            label="Account Holder Name"
+            name="bank_account_holder"
+            defaultValue={editingCompany?.bank_account_holder ?? ""}
+          />
+          <TextField label="Bank Name" name="bank_name" defaultValue={editingCompany?.bank_name ?? ""} />
+          <TextField
+            label="Account Number"
+            name="bank_account_number"
+            defaultValue={editingCompany?.bank_account_number ?? ""}
+          />
+          <TextField label="IFSC Code" name="bank_ifsc" defaultValue={editingCompany?.bank_ifsc ?? ""} />
+          <TextField label="Branch Name" name="bank_branch" defaultValue={editingCompany?.bank_branch ?? ""} />
+          <TextField label="UPI ID" name="upi_id" defaultValue={editingCompany?.upi_id ?? ""} />
+          <TextField label="UPI QR URL" name="upi_qr_url" defaultValue={editingCompany?.upi_qr_url ?? ""} />
           <div className="space-y-2 md:col-span-2">
             <label className="space-y-1.5">
               <span className="text-sm font-medium text-slate-700">Upload logo</span>
@@ -475,8 +580,45 @@ export default function SettingsPage() {
               </div>
             </div>
           </div>
+          <div className="space-y-2 md:col-span-2">
+            <label className="space-y-1.5">
+              <span className="text-sm font-medium text-slate-700">Upload UPI QR code</span>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleUpiQrChange}
+                className="block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm shadow-sm shadow-slate-950/[0.02] file:mr-4 file:rounded-lg file:border-0 file:bg-slate-950 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+              />
+            </label>
+            <div className="flex items-center gap-4 rounded-lg border bg-slate-50 p-4">
+              {upiQrPreviewUrl ? (
+                <img
+                  src={upiQrPreviewUrl}
+                  alt="UPI QR code preview"
+                  className="h-24 w-24 rounded-lg border bg-white object-contain p-2"
+                />
+              ) : (
+                <div className="flex h-24 w-24 items-center justify-center rounded-lg border border-dashed bg-white text-xs font-medium text-slate-400">
+                  No QR
+                </div>
+              )}
+              <div>
+                <p className="text-sm font-medium text-slate-950">UPI QR preview</p>
+                <p className="mt-1 text-sm text-slate-500">
+                  Uploads to Supabase Storage bucket company-assets and saves the public URL for quotation PDFs.
+                </p>
+              </div>
+            </div>
+          </div>
           <div className="md:col-span-2">
             <TextareaField label="Address" name="address" defaultValue={editingCompany?.address ?? ""} />
+          </div>
+          <div className="md:col-span-2">
+            <TextareaField
+              label="Payment Terms"
+              name="payment_terms"
+              defaultValue={editingCompany?.payment_terms ?? ""}
+            />
           </div>
         </div>
       </FormModal>

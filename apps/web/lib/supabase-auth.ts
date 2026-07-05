@@ -51,7 +51,7 @@ type ResendVerificationParams = {
   email: string;
 };
 
-export const SIGNUP_RATE_LIMIT_MESSAGE = "Too many signup attempts. Please wait 5 minutes before trying again.";
+export const SIGNUP_RATE_LIMIT_MESSAGE = "Too many signup attempts. Please wait a few minutes and try again.";
 
 export class AuthRateLimitError extends Error {
   constructor(message = SIGNUP_RATE_LIMIT_MESSAGE) {
@@ -127,10 +127,10 @@ function friendlyAuthError(message: string, fallback: string) {
     return "Invalid email or password.";
   }
   if (normalized.includes("invalid email") || normalized.includes("email address is invalid")) {
-    return "Please enter a valid email address.";
+    return "Enter a valid email address.";
   }
   if (normalized.includes("password should be at least") || normalized.includes("weak password")) {
-    return "Please choose a stronger password.";
+    return "Password must be at least 8 characters and include a number.";
   }
   if (normalized.includes("rate limit")) {
     return "Please wait a moment before trying again.";

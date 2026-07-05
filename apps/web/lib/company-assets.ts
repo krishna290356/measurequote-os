@@ -49,7 +49,7 @@ async function uploadCompanyImage({
 }: {
   companyId: string;
   file: File;
-  assetName: "logo" | "seal";
+  assetName: "logo" | "seal" | "upi-qr";
   errorLabel: string;
   stableObjectName?: boolean;
 }) {
@@ -95,6 +95,16 @@ export function uploadCompanySeal(companyId: string, file: File) {
     file,
     assetName: "seal",
     errorLabel: "seal",
+    stableObjectName: true,
+  });
+}
+
+export function uploadCompanyUpiQr(companyId: string, file: File) {
+  return uploadCompanyImage({
+    companyId,
+    file,
+    assetName: "upi-qr",
+    errorLabel: "UPI QR code",
     stableObjectName: true,
   });
 }

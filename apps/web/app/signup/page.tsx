@@ -2,25 +2,26 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 import { useAuth } from "@/components/auth-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { AuthRateLimitError, SIGNUP_RATE_LIMIT_MESSAGE, resendVerificationEmail } from "@/lib/supabase-auth";
+import { AuthRateLimitError, resendVerificationEmail } from "@/lib/supabase-auth";
 
-const maxFailedSignupAttempts = 5;
-const signupCooldownSeconds = 5 * 60;
+type SignupFormErrors = {
+  email?: string;
+  fullName?: string;
+  password?: string;
+};
 
 function isValidEmail(email: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
-function formatRetryTime(seconds: number) {
-  const minutes = Math.floor(seconds / 60).toString().padStart(2, "0");
-  const remainingSeconds = (seconds % 60).toString().padStart(2, "0");
-  return `${minutes}:${remainingSeconds}`;
+function isValidPassword(password: string) {
+  return password.length >= 8 && /[A-Za-z]/.test(password) && /\d/.test(password);
 }
 
 export default function SignupPage() {
@@ -31,64 +32,45 @@ export default function SignupPage() {
   const [resendError, setResendError] = useState<string | null>(null);
   const [resendMessage, setResendMessage] = useState<string | null>(null);
   const [verificationMessage, setVerificationMessage] = useState<string | null>(null);
+  const [formErrors, setFormErrors] = useState<SignupFormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResending, setIsResending] = useState(false);
-  const [failedSignupAttempts, setFailedSignupAttempts] = useState(0);
-  const [cooldownEndsAt, setCooldownEndsAt] = useState<number | null>(null);
-  const [retrySecondsRemaining, setRetrySecondsRemaining] = useState(0);
 
-  const isCoolingDown = retrySecondsRemaining > 0;
-
-  useEffect(() => {
-    if (!cooldownEndsAt) {
-      setRetrySecondsRemaining(0);
-      return;
+  function validateSignupForm(fullName: string, email: string, password: string) {
+    const nextErrors: SignupFormErrors = {};
+    if (fullName.length < 2) {
+      nextErrors.fullName = "Full name is required.";
     }
-
-    const cooldownTarget = cooldownEndsAt;
-    function updateCountdown() {
-      const nextSeconds = Math.max(0, Math.ceil((cooldownTarget - Date.now()) / 1000));
-      setRetrySecondsRemaining(nextSeconds);
-      if (nextSeconds === 0) {
-        setCooldownEndsAt(null);
-        setFailedSignupAttempts(0);
-        setError((currentError) => (currentError === SIGNUP_RATE_LIMIT_MESSAGE ? null : currentError));
-      }
+    if (!isValidEmail(email)) {
+      nextErrors.email = "Enter a valid email address.";
     }
-
-    updateCountdown();
-    const intervalId = window.setInterval(updateCountdown, 1000);
-    return () => window.clearInterval(intervalId);
-  }, [cooldownEndsAt]);
-
-  function startSignupCooldown() {
-    setCooldownEndsAt(Date.now() + signupCooldownSeconds * 1000);
-    setRetrySecondsRemaining(signupCooldownSeconds);
-    setError(SIGNUP_RATE_LIMIT_MESSAGE);
+    if (!isValidPassword(password)) {
+      nextErrors.password = "Password must be at least 8 characters and include a number.";
+    }
+    return nextErrors;
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSubmitting) {
+      return;
+    }
+
     const formData = new FormData(event.currentTarget);
     const fullName = String(formData.get("full_name") ?? "").trim();
     const email = String(formData.get("email") ?? "").trim();
     const password = String(formData.get("password") ?? "");
 
-    if (isCoolingDown) {
-      return;
-    }
-    if (!isValidEmail(email)) {
-      setError("Please enter a valid email address.");
-      setPendingVerificationEmail(null);
-      return;
-    }
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+    const nextErrors = validateSignupForm(fullName, email, password);
+    if (Object.keys(nextErrors).length > 0) {
+      setFormErrors(nextErrors);
+      setError(null);
       setPendingVerificationEmail(null);
       return;
     }
 
     setIsSubmitting(true);
+    setFormErrors({});
     setError(null);
     setResendError(null);
     setResendMessage(null);
@@ -99,24 +81,16 @@ export default function SignupPage() {
       if (result.needsEmailVerification) {
         setPendingVerificationEmail(result.email);
         setVerificationMessage("Account created. Please verify your email before continuing.");
-        setFailedSignupAttempts(0);
         return;
       }
-      setFailedSignupAttempts(0);
       router.replace("/onboarding/company");
     } catch (caughtError) {
       if (caughtError instanceof AuthRateLimitError) {
-        startSignupCooldown();
+        setError(caughtError.message);
         return;
       }
 
       const message = caughtError instanceof Error ? caughtError.message : "Unable to create account.";
-      const nextFailedAttempts = failedSignupAttempts + 1;
-      setFailedSignupAttempts(nextFailedAttempts);
-      if (nextFailedAttempts >= maxFailedSignupAttempts) {
-        startSignupCooldown();
-        return;
-      }
       setError(message);
     } finally {
       setIsSubmitting(false);
@@ -159,22 +133,27 @@ export default function SignupPage() {
           <form className="space-y-4" onSubmit={handleSubmit} noValidate>
             <label className="space-y-1.5">
               <span className="text-sm font-medium text-slate-700">Full name</span>
-              <Input name="full_name" autoComplete="name" />
+              <Input name="full_name" autoComplete="name" aria-invalid={Boolean(formErrors.fullName)} />
+              {formErrors.fullName ? <span className="text-xs font-medium text-red-600">{formErrors.fullName}</span> : null}
             </label>
             <label className="space-y-1.5">
               <span className="text-sm font-medium text-slate-700">Email</span>
-              <Input name="email" type="email" autoComplete="email" required />
+              <Input name="email" type="email" autoComplete="email" aria-invalid={Boolean(formErrors.email)} />
+              {formErrors.email ? <span className="text-xs font-medium text-red-600">{formErrors.email}</span> : null}
             </label>
             <label className="space-y-1.5">
               <span className="text-sm font-medium text-slate-700">Password</span>
-              <Input name="password" type="password" autoComplete="new-password" minLength={6} required />
+              <Input
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                aria-invalid={Boolean(formErrors.password)}
+              />
+              {formErrors.password ? <span className="text-xs font-medium text-red-600">{formErrors.password}</span> : null}
             </label>
             {error ? (
               <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                 {error}
-                {isCoolingDown ? (
-                  <p className="mt-1 font-semibold">Retry in {formatRetryTime(retrySecondsRemaining)}</p>
-                ) : null}
               </div>
             ) : null}
             {pendingVerificationEmail ? (
@@ -194,7 +173,7 @@ export default function SignupPage() {
                 {resendError ? <p className="text-red-700">{resendError}</p> : null}
               </div>
             ) : null}
-            <Button className="w-full" type="submit" disabled={isSubmitting || isCoolingDown}>
+            <Button className="w-full" type="submit" disabled={isSubmitting}>
               {isSubmitting ? "Creating account..." : "Create account"}
             </Button>
           </form>

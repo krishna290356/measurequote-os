@@ -16,6 +16,14 @@ class CompanyBase(APIModel):
     gst_number: str | None = None
     logo_url: str | None = None
     digital_seal_url: str | None = None
+    bank_account_holder: str | None = None
+    bank_name: str | None = None
+    bank_account_number: str | None = None
+    bank_ifsc: str | None = None
+    bank_branch: str | None = None
+    upi_id: str | None = None
+    upi_qr_url: str | None = None
+    payment_terms: str | None = None
     default_unit_system: UnitSystem = UnitSystem.metric
     currency_code: str = "INR"
 
@@ -36,6 +44,14 @@ class CompanyUpdate(APIModel):
     gst_number: str | None = None
     logo_url: str | None = None
     digital_seal_url: str | None = None
+    bank_account_holder: str | None = None
+    bank_name: str | None = None
+    bank_account_number: str | None = None
+    bank_ifsc: str | None = None
+    bank_branch: str | None = None
+    upi_id: str | None = None
+    upi_qr_url: str | None = None
+    payment_terms: str | None = None
     default_unit_system: UnitSystem | None = None
     currency_code: str | None = None
 

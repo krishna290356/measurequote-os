@@ -383,6 +383,88 @@ def _company_details_table(
     return table
 
 
+def _payment_details_block(
+    *,
+    company: dict[str, Any],
+    qr_code: Image | None,
+    styles: dict[str, ParagraphStyle],
+) -> Table | None:
+    detail_rows: list[list[Any]] = []
+    for label, key in (
+        ("BANK NAME", "bank_name"),
+        ("ACCOUNT HOLDER", "bank_account_holder"),
+        ("ACCOUNT NUMBER", "bank_account_number"),
+        ("IFSC", "bank_ifsc"),
+        ("BRANCH", "bank_branch"),
+        ("UPI ID", "upi_id"),
+    ):
+        value = _text(company.get(key), "")
+        if value:
+            detail_rows.append(
+                [
+                    Paragraph(label, styles["ContactIcon"]),
+                    Paragraph(_paragraph_value_text(value, ""), styles["Muted"]),
+                ]
+            )
+
+    payment_terms = _text(company.get("payment_terms"), "")
+    if not detail_rows and not payment_terms and qr_code is None:
+        return None
+
+    left_content: list[Any] = [Paragraph("PAYMENT DETAILS", styles["SectionLabel"])]
+    if detail_rows:
+        details = Table(detail_rows, colWidths=[34 * mm, 75 * mm], hAlign="LEFT")
+        details.setStyle(
+            TableStyle(
+                [
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                    ("TOPPADDING", (0, 0), (-1, -1), 2),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+                ]
+            )
+        )
+        left_content.append(details)
+
+    if payment_terms:
+        left_content.extend(
+            [
+                Spacer(1, 5),
+                Paragraph("PAYMENT TERMS", styles["SectionLabel"]),
+                Paragraph(_paragraph_value_text(payment_terms, ""), styles["Muted"]),
+            ]
+        )
+
+    if qr_code is not None:
+        qr_code.hAlign = "CENTER"
+        qr_content: list[Any] = [
+            Paragraph("UPI QR CODE", styles["SectionLabel"]),
+            Spacer(1, 4),
+            qr_code,
+        ]
+        table = Table([[left_content, qr_content]], colWidths=[116 * mm, 40 * mm])
+    else:
+        table = Table([[left_content]], colWidths=[156 * mm])
+
+    table.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#FBFCFE")),
+                ("BOX", (0, 0), (-1, -1), 0.5, BORDER_COLOR),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 10),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 10),
+                ("TOPPADDING", (0, 0), (-1, -1), 10),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
+            ]
+        )
+    )
+    if qr_code is not None:
+        table.setStyle(TableStyle([("INNERGRID", (0, 0), (-1, -1), 0.35, BORDER_COLOR)]))
+    return table
+
+
 def _fit_canvas_text(canvas: Any, text: str, font_name: str, font_size: float, max_width: float) -> str:
     if pdfmetrics.stringWidth(text, font_name, font_size) <= max_width:
         return text
@@ -768,10 +850,13 @@ def generate_quotation_pdf(
         max_height=23 * mm,
     )
     seal, seal_temp_path = _logo_image(company.get("digital_seal_url"), max_width=34 * mm, max_height=24 * mm)
+    upi_qr, upi_qr_temp_path = _logo_image(company.get("upi_qr_url"), max_width=30 * mm, max_height=30 * mm)
     if logo is not None:
         logo.hAlign = "LEFT"
     if seal is not None:
         seal.hAlign = "CENTER"
+    if upi_qr is not None:
+        upi_qr.hAlign = "CENTER"
 
     company_info = [
         Paragraph(escape(company_name), styles["CompanyName"]),
@@ -958,6 +1043,11 @@ def generate_quotation_pdf(
     story.append(terms_notes)
     story.append(Spacer(1, 12))
 
+    payment_details = _payment_details_block(company=company, qr_code=upi_qr, styles=styles)
+    if payment_details is not None:
+        story.append(KeepTogether(payment_details))
+        story.append(Spacer(1, 12))
+
     signature_rows: list[list[Any]] = [
         [Paragraph("AUTHORIZED SIGNATURE", styles["Signature"])],
     ]
@@ -1033,4 +1123,6 @@ def generate_quotation_pdf(
             logo_temp_path.unlink(missing_ok=True)
         if seal_temp_path is not None:
             seal_temp_path.unlink(missing_ok=True)
+        if upi_qr_temp_path is not None:
+            upi_qr_temp_path.unlink(missing_ok=True)
     return pdf_path, pdf_url
