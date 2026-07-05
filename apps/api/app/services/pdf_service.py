@@ -14,6 +14,7 @@ from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
+from reportlab.graphics.shapes import Circle, Drawing, String
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas as pdf_canvas
@@ -37,6 +38,12 @@ MUTED_COLOR = colors.HexColor("#64748B")
 BORDER_COLOR = colors.HexColor("#D7DEE8")
 SOFT_BG_COLOR = colors.HexColor("#F7F4EF")
 TABLE_HEADER_COLOR = colors.HexColor("#1F2937")
+PREMIUM_NAVY = colors.HexColor("#13213A")
+PREMIUM_GOLD = colors.HexColor("#C89B4A")
+PREMIUM_BG = colors.HexColor("#F8F6F2")
+PREMIUM_BORDER = colors.HexColor("#E6E8EC")
+PREMIUM_INK = colors.HexColor("#07111F")
+PREMIUM_MUTED = colors.HexColor("#5D6B82")
 CURRENCY_FONT_NAME = "MeasureQuoteCurrency"
 CURRENCY_FONT_PATHS = [
     Path("C:/Windows/Fonts/arial.ttf"),
@@ -144,6 +151,40 @@ def _build_styles() -> tuple[dict[str, ParagraphStyle], str, str]:
             textColor=INK_COLOR,
             spaceAfter=5,
         ),
+        "HeaderCompanyName": ParagraphStyle(
+            name="HeaderCompanyName",
+            parent=sample_styles["Normal"],
+            fontName="Helvetica-Bold",
+            fontSize=24,
+            leading=26,
+            textColor=PREMIUM_NAVY,
+            alignment=TA_LEFT,
+            spaceAfter=4,
+        ),
+        "HeaderTagline": ParagraphStyle(
+            name="HeaderTagline",
+            parent=sample_styles["Normal"],
+            fontName="Helvetica-Bold",
+            fontSize=7.5,
+            leading=10,
+            textColor=PREMIUM_GOLD,
+            alignment=TA_LEFT,
+        ),
+        "HeaderInfoLabel": ParagraphStyle(
+            name="HeaderInfoLabel",
+            parent=sample_styles["Normal"],
+            fontName="Helvetica-Bold",
+            fontSize=6.5,
+            leading=8,
+            textColor=PREMIUM_INK,
+        ),
+        "HeaderInfoValue": ParagraphStyle(
+            name="HeaderInfoValue",
+            parent=sample_styles["Normal"],
+            fontSize=6.7,
+            leading=8.2,
+            textColor=PREMIUM_INK,
+        ),
         "DocumentTitle": ParagraphStyle(
             name="DocumentTitle",
             parent=sample_styles["Normal"],
@@ -229,6 +270,31 @@ def _build_styles() -> tuple[dict[str, ParagraphStyle], str, str]:
             leading=13,
             textColor=INK_COLOR,
             spaceAfter=4,
+        ),
+        "DetailPill": ParagraphStyle(
+            name="DetailPill",
+            parent=sample_styles["Normal"],
+            fontName="Helvetica-Bold",
+            fontSize=8.5,
+            leading=11,
+            textColor=colors.white,
+            alignment=TA_LEFT,
+        ),
+        "DetailLabel": ParagraphStyle(
+            name="DetailLabel",
+            parent=sample_styles["Normal"],
+            fontName="Helvetica-Bold",
+            fontSize=7,
+            leading=9,
+            textColor=PREMIUM_MUTED,
+        ),
+        "DetailValue": ParagraphStyle(
+            name="DetailValue",
+            parent=sample_styles["Normal"],
+            fontName="Helvetica-Bold",
+            fontSize=8.2,
+            leading=10.5,
+            textColor=PREMIUM_INK,
         ),
         "TableHeader": ParagraphStyle(
             name="TableHeader",
@@ -329,6 +395,250 @@ def _field(
         f"<b>{_paragraph_text(value, fallback)}</b>"
     )
     return Paragraph(field_text, styles["Body"])
+
+
+def _hex(color: colors.Color) -> str:
+    return f"#{int(color.red * 255):02X}{int(color.green * 255):02X}{int(color.blue * 255):02X}"
+
+
+def _circle_badge(
+    text: str,
+    *,
+    size: float = 8 * mm,
+    fill_color: colors.Color = PREMIUM_GOLD,
+    text_color: colors.Color = colors.white,
+    font_size: float = 7,
+) -> Drawing:
+    drawing = Drawing(size, size)
+    radius = size / 2
+    drawing.add(Circle(radius, radius, radius, fillColor=fill_color, strokeColor=fill_color, strokeWidth=0))
+    drawing.add(
+        String(
+            radius,
+            radius - (font_size * 0.35),
+            text,
+            textAnchor="middle",
+            fontName="Helvetica-Bold",
+            fontSize=font_size,
+            fillColor=text_color,
+        )
+    )
+    return drawing
+
+
+def _initials(value: str) -> str:
+    parts = [part for part in re.split(r"\s+", value.strip()) if part]
+    if not parts:
+        return "MQ"
+    return "".join(part[0] for part in parts[:2]).upper()
+
+
+def _logo_fallback(company_name: str, styles: dict[str, ParagraphStyle]) -> Table:
+    initials = _initials(company_name)
+    mark = Paragraph(
+        f"<font color='{_hex(PREMIUM_GOLD)}'>{escape(initials)}</font>",
+        ParagraphStyle(
+            name="LogoFallbackMark",
+            parent=styles["Body"],
+            fontName="Helvetica-Bold",
+            fontSize=18,
+            leading=21,
+            alignment=TA_CENTER,
+            textColor=PREMIUM_GOLD,
+        ),
+    )
+    name = Paragraph(
+        escape(company_name),
+        ParagraphStyle(
+            name="LogoFallbackName",
+            parent=styles["Muted"],
+            fontName="Helvetica-Bold",
+            fontSize=6.8,
+            leading=8.5,
+            alignment=TA_CENTER,
+            textColor=PREMIUM_NAVY,
+        ),
+    )
+    table = Table([[mark], [name]], colWidths=[30 * mm], hAlign="CENTER")
+    table.setStyle(
+        TableStyle(
+            [
+                ("BOX", (0, 0), (-1, -1), 0.45, PREMIUM_BORDER),
+                ("BACKGROUND", (0, 0), (-1, -1), colors.white),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ]
+        )
+    )
+    return table
+
+
+def _header_info_table(
+    *,
+    address: str,
+    phone: str,
+    email: str,
+    website: str,
+    gst_number: str,
+    styles: dict[str, ParagraphStyle],
+) -> Table | Spacer:
+    rows: list[list[Any]] = []
+    for icon, label, value in (
+        ("A", "ADDRESS", address),
+        ("T", "TEL", phone),
+        ("M", "MAIL", email),
+        ("W", "WEB", website),
+        ("G", "GST NO", gst_number),
+    ):
+        if value:
+            label_value = (
+                f"<font color='{_hex(PREMIUM_INK)}'><b>{escape(label)}</b></font><br/>"
+                f"{_paragraph_value_text(value, '')}"
+            )
+            rows.append(
+                [
+                    _circle_badge(icon, size=4.2 * mm, fill_color=PREMIUM_GOLD, font_size=5.5),
+                    Paragraph(label_value, styles["HeaderInfoValue"]),
+                ]
+            )
+
+    if not rows:
+        return Spacer(1, 0)
+
+    table = Table(rows, colWidths=[6 * mm, 62 * mm], hAlign="LEFT")
+    table.setStyle(
+        TableStyle(
+            [
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+                ("TOPPADDING", (0, 0), (-1, -1), 1),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+            ]
+        )
+    )
+    return table
+
+
+def _premium_header(
+    *,
+    company_name: str,
+    tagline: str,
+    logo: Image | None,
+    address: str,
+    phone: str,
+    email: str,
+    website: str,
+    gst_number: str,
+    styles: dict[str, ParagraphStyle],
+) -> list[Any]:
+    logo_content: Any = logo if logo is not None else _logo_fallback(company_name, styles)
+    if logo is not None:
+        logo.hAlign = "CENTER"
+
+    center_content = [
+        Paragraph(escape(company_name), styles["HeaderCompanyName"]),
+        Paragraph(escape(tagline), styles["HeaderTagline"]),
+    ]
+    right_content = _header_info_table(
+        address=address,
+        phone=phone,
+        email=email,
+        website=website,
+        gst_number=gst_number,
+        styles=styles,
+    )
+    header = Table(
+        [[logo_content, "", center_content, "", right_content]],
+        colWidths=[32 * mm, 0.6 * mm, 58 * mm, 0.6 * mm, 70.8 * mm],
+    )
+    header.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), colors.white),
+                ("BACKGROUND", (1, 0), (1, 0), PREMIUM_GOLD),
+                ("BACKGROUND", (3, 0), (3, 0), PREMIUM_GOLD),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                ("TOPPADDING", (0, 0), (-1, -1), 8),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+                ("LEFTPADDING", (1, 0), (1, 0), 0),
+                ("RIGHTPADDING", (1, 0), (1, 0), 0),
+                ("LEFTPADDING", (3, 0), (3, 0), 0),
+                ("RIGHTPADDING", (3, 0), (3, 0), 0),
+            ]
+        )
+    )
+    divider = Table(
+        [[""]],
+        colWidths=[162 * mm],
+        style=TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), PREMIUM_GOLD),
+                ("LINEBELOW", (0, 0), (-1, -1), 1.25, PREMIUM_GOLD),
+                ("TOPPADDING", (0, 0), (-1, -1), 0),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+            ]
+        ),
+    )
+    return [header, divider, Spacer(1, 9)]
+
+
+def _details_card(
+    *,
+    title: str,
+    icon_text: str,
+    fields: list[tuple[str, Any, str]],
+    styles: dict[str, ParagraphStyle],
+) -> Table:
+    header = Table(
+        [[_circle_badge(icon_text, size=9 * mm, fill_color=PREMIUM_GOLD, font_size=7), Paragraph(title, styles["DetailPill"])]],
+        colWidths=[10 * mm, 42 * mm],
+    )
+    header.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (1, 0), (1, 0), PREMIUM_NAVY),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                ("LEFTPADDING", (1, 0), (1, 0), 7),
+                ("RIGHTPADDING", (1, 0), (1, 0), 7),
+                ("TOPPADDING", (0, 0), (-1, -1), 0),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+            ]
+        )
+    )
+    rows: list[list[Any]] = [[header, ""]]
+    for label, value, fallback in fields:
+        rows.append(
+            [
+                Paragraph(escape(_upper_text(label, "")), styles["DetailLabel"]),
+                Paragraph(_paragraph_value_text(value, fallback), styles["DetailValue"]),
+            ]
+        )
+
+    card = Table(rows, colWidths=[31 * mm, 47 * mm], hAlign="LEFT")
+    style_commands: list[tuple[Any, ...]] = [
+        ("SPAN", (0, 0), (-1, 0)),
+        ("BACKGROUND", (0, 0), (-1, -1), colors.white),
+        ("BOX", (0, 0), (-1, -1), 0.45, PREMIUM_BORDER),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 9),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 9),
+        ("TOPPADDING", (0, 0), (-1, -1), 7),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+        ("TOPPADDING", (0, 0), (-1, 0), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, 0), 8),
+    ]
+    for row_index in range(1, len(rows) - 1):
+        style_commands.append(("LINEBELOW", (0, row_index), (-1, row_index), 0.3, PREMIUM_BORDER))
+    card.setStyle(TableStyle(style_commands))
+    return card
 
 
 def _company_details_table(
@@ -842,12 +1152,13 @@ def generate_quotation_pdf(
     company_email = _text(company.get("email"), "")
     company_website = _text(company.get("website"), "")
     company_gst = _text(company.get("gst_number"), "")
+    company_tagline = _upper_text(company.get("tagline"), "CRAFTING SPACES, DEFINING LIFESTYLES")
     footer_address = company_address or company_name
     footer_contact = " | ".join(part for part in [company_phone, company_email] if part) or "MEASUREQUOTE OS"
     logo, logo_temp_path = _logo_image(
         company["logo_url"] if "logo_url" in company else None,
-        max_width=46 * mm,
-        max_height=23 * mm,
+        max_width=30 * mm,
+        max_height=30 * mm,
     )
     seal, seal_temp_path = _logo_image(company.get("digital_seal_url"), max_width=34 * mm, max_height=24 * mm)
     upi_qr, upi_qr_temp_path = _logo_image(company.get("upi_qr_url"), max_width=30 * mm, max_height=30 * mm)
@@ -858,61 +1169,42 @@ def generate_quotation_pdf(
     if upi_qr is not None:
         upi_qr.hAlign = "CENTER"
 
-    company_info = [
-        Paragraph(escape(company_name), styles["CompanyName"]),
-        _company_details_table(
+    story.extend(
+        _premium_header(
+            company_name=company_name,
+            tagline=company_tagline,
+            logo=logo,
             address=company_address,
             phone=company_phone,
             email=company_email,
             website=company_website,
             gst_number=company_gst,
             styles=styles,
-        ),
-    ]
-    if logo is not None:
-        header = Table([[logo, company_info]], colWidths=[46 * mm, 116 * mm])
-    else:
-        header = Table([[company_info]], colWidths=[162 * mm])
-    header.setStyle(
-        TableStyle(
-            [
-                ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("ALIGN", (0, 0), (-1, -1), "LEFT"),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 9),
-            ]
         )
     )
-    story.append(header)
-    story.append(
-        Table(
-            [[""]],
-            colWidths=[162 * mm],
-            style=TableStyle(
-                [
-                    ("BACKGROUND", (0, 0), (-1, -1), ACCENT_COLOR),
-                    ("LINEBELOW", (0, 0), (-1, -1), 1.4, ACCENT_COLOR),
-                    ("TOPPADDING", (0, 0), (-1, -1), 0),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
-                ]
-            ),
-        )
-    )
-    story.append(Spacer(1, 8))
 
     client = client or {}
-    client_card = [
-        Paragraph("CLIENT DETAILS", styles["SectionLabel"]),
-        _field("Client", client.get("name"), styles, "Client"),
-        _field("Phone", client.get("phone"), styles, ""),
-        _field("Email", client.get("email"), styles, ""),
-        _field("Billing Address", client.get("billing_address"), styles, ""),
-    ]
-    project_card = [
-        Paragraph("PROJECT DETAILS", styles["SectionLabel"]),
-        _field("Project", project.get("name"), styles, "Project"),
-        _field("Type", project.get("project_type"), styles, ""),
-        _field("Site Address", project.get("site_address"), styles, ""),
-    ]
+    client_card = _details_card(
+        title="CLIENT DETAILS",
+        icon_text="C",
+        fields=[
+            ("CLIENT", client.get("name"), "-"),
+            ("PHONE", client.get("phone"), "-"),
+            ("EMAIL", client.get("email"), "-"),
+            ("BILLING ADDRESS", client.get("billing_address"), "-"),
+        ],
+        styles=styles,
+    )
+    project_card = _details_card(
+        title="PROJECT DETAILS",
+        icon_text="P",
+        fields=[
+            ("PROJECT", project.get("name"), "-"),
+            ("TYPE", project.get("project_type"), "-"),
+            ("SITE ADDRESS", project.get("site_address"), "-"),
+        ],
+        styles=styles,
+    )
     details = Table(
         [[client_card, project_card]],
         colWidths=[78 * mm, 78 * mm],
@@ -920,14 +1212,12 @@ def generate_quotation_pdf(
     details.setStyle(
         TableStyle(
             [
-                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#FBFCFE")),
-                ("BOX", (0, 0), (-1, -1), 0.5, BORDER_COLOR),
-                ("INNERGRID", (0, 0), (-1, -1), 0.35, BORDER_COLOR),
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("LEFTPADDING", (0, 0), (-1, -1), 10),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 10),
-                ("TOPPADDING", (0, 0), (-1, -1), 8),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                ("LEFTPADDING", (1, 0), (1, 0), 6),
+                ("TOPPADDING", (0, 0), (-1, -1), 0),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
             ]
         )
     )

@@ -2,6 +2,15 @@
 
 ## 2026-07-03
 
+### Quotation PDF Header and Detail Card Redesign
+
+- Redesigned only the quotation PDF header, Client Details card, and Project Details card to move closer to the provided premium interior quotation reference.
+- Rebuilt the header programmatically in ReportLab with a larger logo area, company-name/title hierarchy, tagline fallback, gold vertical separators, right-side contact information, vector badge icons, and a thin gold divider.
+- Replaced the old client/project details block with two aligned premium white cards using gold circular icon badges, navy title pills, muted uppercase labels, bold values, subtle borders, and row separators.
+- Preserved dynamic company/client/project data, original casing for company contact values, and graceful fallbacks when logo, website, GST, address, email, or other optional fields are missing.
+- Kept room-wise pricing tables, room summaries, totals, GST calculations, quotation numbering, payment details, UPI QR, signature section, footer, and all business logic unchanged.
+- Validation: compiled the touched PDF service, generated a sample quotation PDF from dynamic data, and confirmed core header/detail/room section text is present. Visual raster verification could not be completed because Poppler renderer binaries are unavailable in this environment.
+
 ### Company Financial Details and PDF Payment Section
 
 - Added company payment profile fields for bank account holder, bank name, account number, IFSC, branch, UPI ID, UPI QR URL, and payment terms.
