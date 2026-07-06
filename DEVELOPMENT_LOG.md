@@ -2,6 +2,18 @@
 
 ## 2026-07-03
 
+### Frontend Performance Optimization Pass
+
+- Added a short-lived company-scoped dashboard cache so Dashboard stats do not refetch repeatedly while the user stays in the same workspace; retry still forces a fresh load.
+- Added request cancellation support to the shared frontend API client and wired it into global search list loading.
+- Improved global search performance with a per-company search-data cache, 300ms debounce preservation, two-character minimum preservation, stale request aborts, and existing five-result group limits.
+- Lazy-loaded Project Workspace documents only when the Documents tab is opened instead of fetching them during the initial workspace load.
+- Updated project document upload/delete flows to patch the local documents list instead of reloading the entire workspace.
+- Updated quotation PDF generation on the Quotations page, Quotation detail page, and Project Workspace to apply the returned quotation state locally instead of refetching all related project/page data.
+- Preserved authentication, backend APIs, database schema, calculations, PDF layout, BOQ generation, quotation numbering, UI design, and all existing workflows.
+- Validation: ran frontend `tsc --noEmit` successfully.
+- Testing checklist: log in; load Dashboard; switch companies; open Clients and Projects; open a Project Workspace; open Documents tab; generate BOQ; generate PDF; use global search; verify mobile remains responsive.
+
 ### Quotation PDF Header and Detail Card Redesign
 
 - Redesigned only the quotation PDF header, Client Details card, and Project Details card to move closer to the provided premium interior quotation reference.

@@ -166,7 +166,7 @@ export default function DashboardPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function loadDashboard() {
+  async function loadDashboard(options: { force?: boolean } = {}) {
     if (!selectedCompanyId) {
       setDashboardData(null);
       return;
@@ -175,7 +175,7 @@ export default function DashboardPage() {
     setIsLoading(true);
     setError(null);
     try {
-      setDashboardData(await loadDashboardData(selectedCompanyId));
+      setDashboardData(await loadDashboardData(selectedCompanyId, options));
     } catch (caughtError) {
       setError(caughtError instanceof Error ? caughtError.message : "Unable to load dashboard data.");
     } finally {
@@ -234,7 +234,7 @@ export default function DashboardPage() {
       />
 
       {companyError ? <ErrorState message={companyError} /> : null}
-      {error ? <ErrorState message={error} onRetry={loadDashboard} /> : null}
+      {error ? <ErrorState message={error} onRetry={() => loadDashboard({ force: true })} /> : null}
       {isCompanyLoading || isLoading ? <LoadingState label="Loading live dashboard..." /> : null}
 
       {!selectedCompanyId && !isCompanyLoading ? (

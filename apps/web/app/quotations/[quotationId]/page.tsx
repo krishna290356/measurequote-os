@@ -205,9 +205,9 @@ export default function QuotationDetailPage() {
     setError(null);
     setSuccessMessage(null);
     try {
-      await quotationApi.generatePdf(selectedCompanyId, quotation.project_id, quotation.id);
+      const updated = await quotationApi.generatePdf(selectedCompanyId, quotation.project_id, quotation.id);
+      setQuotation((current) => (current ? { ...current, ...updated } : current));
       setSuccessMessage(`Generated PDF for ${quotation.quotation_number}.`);
-      await loadQuotationDetail();
     } catch (caughtError) {
       setError(caughtError instanceof Error ? caughtError.message : "Unable to generate PDF.");
     } finally {

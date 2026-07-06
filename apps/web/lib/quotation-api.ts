@@ -1,4 +1,4 @@
-import { API_BASE_URL, api } from "@/lib/api";
+import { API_BASE_URL, api, type ApiRequestOptions } from "@/lib/api";
 import type { MeasurementUnit } from "@/lib/measurement-api";
 import { getAccessToken } from "@/lib/supabase-auth";
 
@@ -88,8 +88,8 @@ export const quotationStatuses: QuotationStatus[] = [
 ];
 
 export const quotationApi = {
-  list: (companyId: string, projectId: string) =>
-    api.get<Quotation[]>(`/api/v1/companies/${companyId}/projects/${projectId}/quotations`),
+  list: (companyId: string, projectId: string, options?: ApiRequestOptions) =>
+    api.get<Quotation[]>(`/api/v1/companies/${companyId}/projects/${projectId}/quotations`, options),
   get: (companyId: string, quotationId: string) =>
     api.get<QuotationWithLines>(`/api/v1/companies/${companyId}/quotations/${quotationId}`),
   generate: (companyId: string, projectId: string, payload: QuotationGeneratePayload) =>

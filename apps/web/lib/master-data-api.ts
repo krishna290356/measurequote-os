@@ -1,4 +1,4 @@
-import { api } from "@/lib/api";
+import { api, type ApiRequestOptions } from "@/lib/api";
 
 export type UnitSystem = "metric" | "imperial";
 export type ProjectStatus = "draft" | "measuring" | "quoted" | "approved" | "completed" | "archived";
@@ -122,7 +122,8 @@ export const masterDataApi = {
       api.patch<Company>(`/api/v1/companies/${companyId}`, payload),
   },
   clients: {
-    list: (companyId: string) => api.get<Client[]>(`/api/v1/companies/${companyId}/clients`),
+    list: (companyId: string, options?: ApiRequestOptions) =>
+      api.get<Client[]>(`/api/v1/companies/${companyId}/clients`, options),
     create: (companyId: string, payload: ClientPayload) =>
       api.post<Client>(`/api/v1/companies/${companyId}/clients`, payload),
     update: (companyId: string, clientId: string, payload: Partial<ClientPayload>) =>
@@ -131,7 +132,8 @@ export const masterDataApi = {
       api.post<Client>(`/api/v1/companies/${companyId}/clients/${clientId}/archive`),
   },
   projects: {
-    list: (companyId: string) => api.get<Project[]>(`/api/v1/companies/${companyId}/projects`),
+    list: (companyId: string, options?: ApiRequestOptions) =>
+      api.get<Project[]>(`/api/v1/companies/${companyId}/projects`, options),
     create: (companyId: string, payload: ProjectPayload) =>
       api.post<Project>(`/api/v1/companies/${companyId}/projects`, payload),
     update: (companyId: string, projectId: string, payload: Partial<ProjectPayload>) =>
@@ -140,8 +142,8 @@ export const masterDataApi = {
       api.delete<null>(`/api/v1/companies/${companyId}/projects/${projectId}`),
   },
   rooms: {
-    list: (companyId: string, projectId: string) =>
-      api.get<Room[]>(`/api/v1/companies/${companyId}/projects/${projectId}/rooms`),
+    list: (companyId: string, projectId: string, options?: ApiRequestOptions) =>
+      api.get<Room[]>(`/api/v1/companies/${companyId}/projects/${projectId}/rooms`, options),
     create: (companyId: string, projectId: string, payload: RoomPayload) =>
       api.post<Room>(`/api/v1/companies/${companyId}/projects/${projectId}/rooms`, payload),
     update: (companyId: string, projectId: string, roomId: string, payload: Partial<RoomPayload>) =>

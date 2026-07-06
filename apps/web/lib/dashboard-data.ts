@@ -28,6 +28,9 @@ export type DashboardData = {
   unavailable: AvailabilityKey[];
 };
 
+const DASHBOARD_CACHE_TTL_MS = 60_000;
+const dashboardCache = new Map<string, { data: DashboardData; cachedAt: number }>();
+
 async function fetchProjectCollection<T>(
   projects: Project[],
   key: AvailabilityKey,
@@ -39,7 +42,24 @@ async function fetchProjectCollection<T>(
   return { items, unavailable };
 }
 
-export async function loadDashboardData(companyId: string): Promise<DashboardData> {
+export function invalidateDashboardCache(companyId?: string) {
+  if (companyId) {
+    dashboardCache.delete(companyId);
+    return;
+  }
+
+  dashboardCache.clear();
+}
+
+export async function loadDashboardData(
+  companyId: string,
+  options: { force?: boolean } = {},
+): Promise<DashboardData> {
+  const cached = dashboardCache.get(companyId);
+  if (!options.force && cached && Date.now() - cached.cachedAt < DASHBOARD_CACHE_TTL_MS) {
+    return cached.data;
+  }
+
   const [clients, projects] = await Promise.all([
     masterDataApi.clients.list(companyId),
     masterDataApi.projects.list(companyId),
@@ -67,7 +87,7 @@ export async function loadDashboardData(companyId: string): Promise<DashboardDat
     };
   });
 
-  return {
+  const data = {
     clients,
     projects,
     rooms: roomsResult.items,
@@ -81,6 +101,9 @@ export async function loadDashboardData(companyId: string): Promise<DashboardDat
       ...quotationsResult.unavailable,
     ],
   };
+
+  dashboardCache.set(companyId, { data, cachedAt: Date.now() });
+  return data;
 }
 
 export function buildRecentActivity(data: DashboardData): DashboardActivity[] {

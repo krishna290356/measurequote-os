@@ -2,10 +2,11 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8
 
 type QueryValue = string | number | boolean | null | undefined;
 
-type ApiRequestOptions = {
+export type ApiRequestOptions = {
   query?: Record<string, QueryValue>;
   headers?: HeadersInit;
   body?: unknown;
+  signal?: AbortSignal;
 };
 
 type AccessTokenProvider = () => string | null | Promise<string | null>;
@@ -86,6 +87,7 @@ async function request<T>(
   const requestInit: RequestInit = {
     method,
     headers,
+    signal: options.signal,
   };
 
   if (!headers.has("Authorization") && accessTokenProvider) {

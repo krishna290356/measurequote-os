@@ -301,9 +301,14 @@ export default function QuotationsPage() {
     setError(null);
     setSuccessMessage(null);
     try {
-      await quotationApi.generatePdf(selectedCompanyId, quotation.project_id, quotation.id);
+      const updated = await quotationApi.generatePdf(selectedCompanyId, quotation.project_id, quotation.id);
+      setQuotations((current) =>
+        current.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)),
+      );
+      setEditingQuotation((current) =>
+        current?.id === updated.id ? { ...current, ...updated } : current,
+      );
       setSuccessMessage(`Generated PDF for ${quotation.quotation_number}.`);
-      await loadQuotations();
     } catch (caughtError) {
       setError(caughtError instanceof Error ? caughtError.message : "Unable to generate PDF.");
     } finally {

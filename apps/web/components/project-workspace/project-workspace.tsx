@@ -112,6 +112,8 @@ export function ProjectWorkspace() {
   const [isBulkMeasurementCreateSubmitting, setIsBulkMeasurementCreateSubmitting] = useState(false);
   const [isDocumentUploading, setIsDocumentUploading] = useState(false);
   const [documentUploadProgress, setDocumentUploadProgress] = useState(0);
+  const [areDocumentsLoading, setAreDocumentsLoading] = useState(false);
+  const [documentsLoadedForProject, setDocumentsLoadedForProject] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -189,16 +191,16 @@ export function ProjectWorkspace() {
         setBoqItems([]);
         setQuotations([]);
         setDocuments([]);
+        setDocumentsLoadedForProject(null);
         setError("Project was not found in the selected company.");
         return;
       }
 
-      const [nextRooms, nextMeasurements, nextBoqItems, nextQuotations, nextDocuments] = await Promise.all([
+      const [nextRooms, nextMeasurements, nextBoqItems, nextQuotations] = await Promise.all([
         masterDataApi.rooms.list(selectedCompanyId, projectId),
         measurementApi.rows.list(selectedCompanyId, projectId),
         boqApi.list(selectedCompanyId, projectId),
         quotationApi.list(selectedCompanyId, projectId),
-        projectDocumentsApi.list(selectedCompanyId, projectId),
       ]);
 
       setProject(nextProject);
@@ -207,7 +209,6 @@ export function ProjectWorkspace() {
       setMeasurements(nextMeasurements);
       setBoqItems(nextBoqItems);
       setQuotations([...nextQuotations].sort((first, second) => new Date(second.created_at).getTime() - new Date(first.created_at).getTime()));
-      setDocuments(nextDocuments);
       setSelectedRoomId((current) => (nextRooms.some((room) => room.id === current) ? current : nextRooms[0]?.id ?? ""));
       setSelectedMeasurementId((current) =>
         nextMeasurements.some((measurement) => measurement.id === current) ? current : nextMeasurements[0]?.id ?? "",
@@ -216,6 +217,29 @@ export function ProjectWorkspace() {
       setError(caughtError instanceof Error ? caughtError.message : "Unable to load project workspace.");
     } finally {
       setIsLoading(false);
+    }
+  }
+
+  async function loadDocuments(options: { force?: boolean } = {}) {
+    if (!selectedCompanyId || !projectId) {
+      setDocuments([]);
+      setDocumentsLoadedForProject(null);
+      return;
+    }
+
+    if (!options.force && documentsLoadedForProject === projectId) {
+      return;
+    }
+
+    setAreDocumentsLoading(true);
+    setError(null);
+    try {
+      setDocuments(await projectDocumentsApi.list(selectedCompanyId, projectId));
+      setDocumentsLoadedForProject(projectId);
+    } catch (caughtError) {
+      setError(caughtError instanceof Error ? caughtError.message : "Unable to load project documents.");
+    } finally {
+      setAreDocumentsLoading(false);
     }
   }
 
@@ -253,6 +277,17 @@ export function ProjectWorkspace() {
   useEffect(() => {
     void loadWorkspace();
   }, [selectedCompanyId, projectId]);
+
+  useEffect(() => {
+    setDocuments([]);
+    setDocumentsLoadedForProject(null);
+  }, [selectedCompanyId, projectId]);
+
+  useEffect(() => {
+    if (activeTab === "documents") {
+      void loadDocuments();
+    }
+  }, [activeTab, selectedCompanyId, projectId, documentsLoadedForProject]);
 
   useEffect(() => {
     void loadMeasurementDetails();
@@ -319,10 +354,16 @@ export function ProjectWorkspace() {
   async function generatePdf(quotation = latestQuotation) {
     if (!selectedCompanyId || !quotation) return;
     await runAction("generate-pdf", async () => {
-      await quotationApi.generatePdf(selectedCompanyId, projectId, quotation.id);
+      const updated = await quotationApi.generatePdf(selectedCompanyId, projectId, quotation.id);
+      setQuotations((current) =>
+        current
+          .map((item) => (item.id === updated.id ? { ...item, ...updated } : item))
+          .sort((first, second) => new Date(second.created_at).getTime() - new Date(first.created_at).getTime()),
+      );
+      setQuotationDetail((current) =>
+        current?.id === updated.id ? { ...current, ...updated } : current,
+      );
       setSuccessMessage(`Generated PDF for ${quotation.quotation_number}.`);
-      await loadWorkspace();
-      await loadQuotationDetail(quotation.id);
     });
   }
 
@@ -400,7 +441,8 @@ export function ProjectWorkspace() {
         notes,
       });
       setSuccessMessage(`Uploaded ${document.document_name}.`);
-      await loadWorkspace();
+      setDocuments((current) => [document, ...current.filter((item) => item.id !== document.id)]);
+      setDocumentsLoadedForProject(projectId);
     } catch (caughtError) {
       if (storagePath) {
         await deleteProjectDocumentFile(storagePath).catch(() => undefined);
@@ -429,7 +471,7 @@ export function ProjectWorkspace() {
       await deleteProjectDocumentFile(document.storage_path);
       await projectDocumentsApi.delete(selectedCompanyId, projectId, document.id);
       setSuccessMessage(`Deleted ${document.document_name}.`);
-      await loadWorkspace();
+      setDocuments((current) => current.filter((item) => item.id !== document.id));
     });
   }
 
@@ -1071,7 +1113,7 @@ export function ProjectWorkspace() {
       {activeTab === "documents" ? (
         <ProjectDocumentsTab
           documents={documents}
-          isLoading={isLoading}
+          isLoading={areDocumentsLoading}
           isUploading={isDocumentUploading}
           uploadProgress={documentUploadProgress}
           onUpload={uploadProjectDocument}

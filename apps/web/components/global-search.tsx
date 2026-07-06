@@ -47,6 +47,8 @@ type GlobalSearchProps = {
 };
 
 const groupOrder: SearchGroup[] = ["Clients", "Projects", "Rooms", "Quotations"];
+const SEARCH_DATA_CACHE_TTL_MS = 5 * 60_000;
+const searchDataCache = new Map<string, { data: SearchData; cachedAt: number }>();
 
 function includesQuery(values: Array<string | number | null | undefined>, query: string) {
   return values
@@ -69,17 +71,21 @@ function formatMoney(value: string | number | null | undefined) {
   }).format(amount);
 }
 
-async function fetchSearchData(companyId: string): Promise<SearchData> {
+async function fetchSearchData(companyId: string, signal?: AbortSignal): Promise<SearchData> {
   const [clients, projects] = await Promise.all([
-    masterDataApi.clients.list(companyId),
-    masterDataApi.projects.list(companyId),
+    masterDataApi.clients.list(companyId, { signal }),
+    masterDataApi.projects.list(companyId, { signal }),
   ]);
+  if (signal?.aborted) {
+    throw new DOMException("Search request was cancelled.", "AbortError");
+  }
+
   const clientById = new Map(clients.map((client) => [client.id, client]));
 
   const [roomResults, quotationResults] = await Promise.all([
     Promise.allSettled(
       projects.map(async (project) => {
-        const rooms = await masterDataApi.rooms.list(companyId, project.id);
+        const rooms = await masterDataApi.rooms.list(companyId, project.id, { signal });
         return rooms.map((room) => ({
           client: clientById.get(project.client_id) ?? null,
           project,
@@ -89,7 +95,7 @@ async function fetchSearchData(companyId: string): Promise<SearchData> {
     ),
     Promise.allSettled(
       projects.map(async (project) => {
-        const quotations = await quotationApi.list(companyId, project.id);
+        const quotations = await quotationApi.list(companyId, project.id, { signal });
         return quotations.map((quotation) => ({
           client: clientById.get(project.client_id) ?? null,
           project,
@@ -98,6 +104,9 @@ async function fetchSearchData(companyId: string): Promise<SearchData> {
       }),
     ),
   ]);
+  if (signal?.aborted) {
+    throw new DOMException("Search request was cancelled.", "AbortError");
+  }
 
   return {
     clients,
@@ -209,18 +218,29 @@ export function GlobalSearch({ companyId, className, inputClassName }: GlobalSea
       return;
     }
 
+    const cached = searchDataCache.get(companyId);
+    if (cached && Date.now() - cached.cachedAt < SEARCH_DATA_CACHE_TTL_MS) {
+      setData(cached.data);
+      return;
+    }
+
     let isCurrent = true;
+    const abortController = new AbortController();
     latestFetchCompany.current = companyId;
     setIsLoading(true);
     setError(null);
 
-    fetchSearchData(companyId)
+    fetchSearchData(companyId, abortController.signal)
       .then((nextData) => {
         if (isCurrent && latestFetchCompany.current === companyId) {
+          searchDataCache.set(companyId, { data: nextData, cachedAt: Date.now() });
           setData(nextData);
         }
       })
       .catch((caughtError) => {
+        if (caughtError instanceof DOMException && caughtError.name === "AbortError") {
+          return;
+        }
         if (isCurrent) {
           setError(caughtError instanceof Error ? caughtError.message : "Unable to search this workspace.");
         }
@@ -233,8 +253,9 @@ export function GlobalSearch({ companyId, className, inputClassName }: GlobalSea
 
     return () => {
       isCurrent = false;
+      abortController.abort();
     };
-  }, [companyId, data, debouncedQuery.length]);
+  }, [companyId, data, debouncedQuery]);
 
   const groupedResults = useMemo(
     () => (data && debouncedQuery.length >= 2 ? buildResults(data, debouncedQuery) : null),
