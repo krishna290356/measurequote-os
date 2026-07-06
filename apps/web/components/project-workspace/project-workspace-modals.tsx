@@ -168,7 +168,7 @@ function QuotationGenerateFields() {
     <div className="grid gap-4 md:grid-cols-2">
       <TextField label="Discount amount" name="discount_amount" type="number" min="0" step="0.01" defaultValue="0" />
       <TextField label="Tax percent" name="tax_percent" type="number" min="0" step="0.001" defaultValue="0" />
-      <div className="md:col-span-2"><TextareaField label="Terms" name="terms" placeholder="Payment terms, validity, exclusions..." /></div>
+      <div className="md:col-span-2"><TextareaField label="Terms" name="terms" placeholder="Quotation terms, validity, exclusions..." /></div>
       <div className="md:col-span-2"><TextareaField label="Notes" name="notes" placeholder="Client-facing or internal notes..." /></div>
     </div>
   );

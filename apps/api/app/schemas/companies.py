@@ -23,7 +23,8 @@ class CompanyBase(APIModel):
     bank_branch: str | None = None
     upi_id: str | None = None
     upi_qr_url: str | None = None
-    payment_terms: str | None = None
+    default_terms: str | None = None
+    default_notes: str | None = None
     default_unit_system: UnitSystem = UnitSystem.metric
     currency_code: str = "INR"
 
@@ -51,7 +52,8 @@ class CompanyUpdate(APIModel):
     bank_branch: str | None = None
     upi_id: str | None = None
     upi_qr_url: str | None = None
-    payment_terms: str | None = None
+    default_terms: str | None = None
+    default_notes: str | None = None
     default_unit_system: UnitSystem | None = None
     currency_code: str | None = None
 

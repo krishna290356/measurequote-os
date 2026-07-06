@@ -21,7 +21,8 @@ export type Company = {
   bank_branch: string | null;
   upi_id: string | null;
   upi_qr_url: string | null;
-  payment_terms: string | null;
+  default_terms: string | null;
+  default_notes: string | null;
   default_unit_system: UnitSystem;
   currency_code: string;
   created_at: string;
@@ -83,7 +84,8 @@ export type CompanyPayload = {
   bank_branch?: string | null;
   upi_id?: string | null;
   upi_qr_url?: string | null;
-  payment_terms?: string | null;
+  default_terms?: string | null;
+  default_notes?: string | null;
   default_unit_system?: UnitSystem;
   currency_code?: string;
 };

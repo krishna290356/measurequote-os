@@ -31,7 +31,8 @@ CompanyReadColumns = """
   bank_branch,
   upi_id,
   upi_qr_url,
-  payment_terms,
+  default_terms,
+  default_notes,
   default_unit_system,
   currency_code,
   created_at,
@@ -54,7 +55,8 @@ WritableCompanyFields = {
     "bank_branch",
     "upi_id",
     "upi_qr_url",
-    "payment_terms",
+    "default_terms",
+    "default_notes",
     "default_unit_system",
     "currency_code",
 }
@@ -100,13 +102,13 @@ async def create_company(
                 insert into companies (
                   name, legal_name, email, phone, website, address, gst_number, logo_url, digital_seal_url,
                   bank_account_holder, bank_name, bank_account_number, bank_ifsc, bank_branch,
-                  upi_id, upi_qr_url, payment_terms,
+                  upi_id, upi_qr_url, default_terms, default_notes,
                   default_unit_system, currency_code
                 )
                 values (
                   :name, :legal_name, :email, :phone, :website, :address, :gst_number, :logo_url, :digital_seal_url,
                   :bank_account_holder, :bank_name, :bank_account_number, :bank_ifsc, :bank_branch,
-                  :upi_id, :upi_qr_url, :payment_terms,
+                  :upi_id, :upi_qr_url, :default_terms, :default_notes,
                   :default_unit_system, :currency_code
                 )
                 returning
@@ -127,7 +129,8 @@ async def create_company(
                   bank_branch,
                   upi_id,
                   upi_qr_url,
-                  payment_terms,
+                  default_terms,
+                  default_notes,
                   default_unit_system,
                   currency_code,
                   created_at,
@@ -177,7 +180,8 @@ async def list_companies(
               c.bank_branch,
               c.upi_id,
               c.upi_qr_url,
-              c.payment_terms,
+              c.default_terms,
+              c.default_notes,
               c.default_unit_system,
               c.currency_code,
               c.created_at,

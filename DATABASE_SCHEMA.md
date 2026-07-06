@@ -34,6 +34,15 @@ Company account/workspace.
 - `gst_number text`
 - `logo_url text`
 - `digital_seal_url text`
+- `bank_account_holder text`
+- `bank_name text`
+- `bank_account_number text`
+- `bank_ifsc text`
+- `bank_branch text`
+- `upi_id text`
+- `upi_qr_url text`
+- `default_terms text`
+- `default_notes text`
 - `default_unit_system unit_system not null default 'metric'`
 - `currency_code char(3) not null default 'INR'`
 - `created_at timestamptz`

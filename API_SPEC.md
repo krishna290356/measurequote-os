@@ -47,7 +47,7 @@ Returns backend health.
 
 ### POST /api/v1/companies
 
-Create a company and owner membership for the authenticated user. Company profile supports PDF branding fields including `address`, `website`, `gst_number`, `logo_url`, and `digital_seal_url`.
+Create a company and owner membership for the authenticated user. Company profile supports PDF branding fields including `address`, `website`, `gst_number`, `logo_url`, and `digital_seal_url`, payment fields including bank and UPI details, plus quotation defaults `default_terms` and `default_notes`.
 
 ### GET /api/v1/companies
 
@@ -59,7 +59,7 @@ Get company details.
 
 ### PATCH /api/v1/companies/{company_id}
 
-Update company settings, including default unit system and PDF branding fields (`address`, `website`, `gst_number`, `logo_url`, `digital_seal_url`).
+Update company settings, including default unit system, PDF branding fields (`address`, `website`, `gst_number`, `logo_url`, `digital_seal_url`), payment fields, and quotation defaults (`default_terms`, `default_notes`).
 
 ## Company Members
 
@@ -394,7 +394,7 @@ Generate and persist a quotation PDF locally in development under `apps/api/gene
 Behavior:
 
 - Reads the company, project, client, quotation, and quotation lines.
-- Generates a ReportLab PDF with company details, quotation metadata, client/project details, line item table, subtotal, discount, tax, grand total, terms, notes, and authorized signature section.
+- Generates a ReportLab PDF with company details, quotation metadata, client/project details, line item table, subtotal, discount, tax, grand total, terms, notes, and authorized signature section. PDF terms use `quotation.terms` when present, otherwise `company.default_terms`; PDF notes use `quotation.notes` when present, otherwise `company.default_notes`.
 - Updates `quotations.pdf_url`.
 - Updates `quotations.pdf_generated_at`.
 - Returns the updated quotation record.

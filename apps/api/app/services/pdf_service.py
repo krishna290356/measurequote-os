@@ -899,8 +899,7 @@ def _payment_details_block(
                 ]
             )
 
-    payment_terms = _text(company.get("payment_terms"), "")
-    if not detail_rows and not payment_terms and qr_code is None:
+    if not detail_rows and qr_code is None:
         return None
 
     left_content: list[Any] = [Paragraph("PAYMENT DETAILS", styles["SectionLabel"])]
@@ -918,15 +917,6 @@ def _payment_details_block(
             )
         )
         left_content.append(details)
-
-    if payment_terms:
-        left_content.extend(
-            [
-                Spacer(1, 5),
-                Paragraph("PAYMENT TERMS", styles["SectionLabel"]),
-                Paragraph(_paragraph_value_text(payment_terms, ""), styles["Muted"]),
-            ]
-        )
 
     if qr_code is not None:
         qr_code.hAlign = "CENTER"
@@ -1479,20 +1469,22 @@ def generate_quotation_pdf(
     story.append(totals)
     story.append(Spacer(1, 10))
 
+    terms_text = _text(quotation.get("terms"), "") or _text(company.get("default_terms"), "")
+    notes_text = _text(quotation.get("notes"), "") or _text(company.get("default_notes"), "")
     terms_notes = Table(
         [
             [
                 [
                     Paragraph("TERMS", styles["SectionLabel"]),
                     Paragraph(
-                        _paragraph_text(quotation.get("terms"), "No terms specified."),
+                        _paragraph_text(terms_text, "NO TERMS SPECIFIED."),
                         styles["Muted"],
                     ),
                 ],
                 [
                     Paragraph("NOTES", styles["SectionLabel"]),
                     Paragraph(
-                        _paragraph_text(quotation.get("notes"), "No notes specified."),
+                        _paragraph_text(notes_text, "NO NOTES SPECIFIED."),
                         styles["Muted"],
                     ),
                 ],

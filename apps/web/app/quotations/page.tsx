@@ -120,7 +120,7 @@ function QuotationGenerateFields({ projects }: { projects: Project[] }) {
       />
       <div />
       <div className="md:col-span-2">
-        <TextareaField label="Terms" name="terms" placeholder="Payment terms, validity, exclusions..." />
+        <TextareaField label="Terms" name="terms" placeholder="Quotation terms, validity, exclusions..." />
       </div>
       <div className="md:col-span-2">
         <TextareaField label="Notes" name="notes" placeholder="Internal or client-facing notes..." />

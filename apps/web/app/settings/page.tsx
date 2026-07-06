@@ -150,7 +150,8 @@ export default function SettingsPage() {
       bank_branch: optionalValue(formData.get("bank_branch")),
       upi_id: optionalValue(formData.get("upi_id")),
       upi_qr_url: optionalValue(formData.get("upi_qr_url")),
-      payment_terms: optionalValue(formData.get("payment_terms")),
+      default_terms: optionalValue(formData.get("default_terms")),
+      default_notes: optionalValue(formData.get("default_notes")),
       default_unit_system: String(formData.get("default_unit_system") ?? "metric") as UnitSystem,
       currency_code: String(formData.get("currency_code") ?? "INR").trim() || "INR",
     };
@@ -409,10 +410,6 @@ export default function SettingsPage() {
               <p className="text-sm font-medium text-slate-950">UPI ID</p>
               <p className="mt-1 text-sm text-slate-500">{selectedCompany?.upi_id ?? "Optional"}</p>
             </div>
-            <div className="rounded-lg border bg-slate-50 p-4 sm:col-span-2">
-              <p className="text-sm font-medium text-slate-950">Payment terms</p>
-              <p className="mt-1 text-sm text-slate-500">{selectedCompany?.payment_terms ?? "Optional"}</p>
-            </div>
           </div>
           <div className="flex min-w-40 flex-col items-center justify-center rounded-lg border bg-slate-50 p-4 text-center">
             {companyAssetPublicUrl(selectedCompany?.upi_qr_url) ? (
@@ -428,6 +425,27 @@ export default function SettingsPage() {
             )}
             <p className="mt-3 text-sm text-slate-500">
               {selectedCompany?.upi_qr_url ? "UPI QR ready for quotation PDFs" : "No UPI QR uploaded"}
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Quotation defaults</CardTitle>
+          <CardDescription>Default terms and notes used when a quotation does not define its own text.</CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 md:grid-cols-2">
+          <div className="rounded-lg border bg-slate-50 p-4">
+            <p className="text-sm font-medium text-slate-950">Default terms</p>
+            <p className="mt-1 whitespace-pre-wrap text-sm text-slate-500">
+              {selectedCompany?.default_terms ?? "No default terms saved"}
+            </p>
+          </div>
+          <div className="rounded-lg border bg-slate-50 p-4">
+            <p className="text-sm font-medium text-slate-950">Default notes</p>
+            <p className="mt-1 whitespace-pre-wrap text-sm text-slate-500">
+              {selectedCompany?.default_notes ?? "No default notes saved"}
             </p>
           </div>
         </CardContent>
@@ -615,9 +633,16 @@ export default function SettingsPage() {
           </div>
           <div className="md:col-span-2">
             <TextareaField
-              label="Payment Terms"
-              name="payment_terms"
-              defaultValue={editingCompany?.payment_terms ?? ""}
+              label="Default Terms"
+              name="default_terms"
+              defaultValue={editingCompany?.default_terms ?? ""}
+            />
+          </div>
+          <div className="md:col-span-2">
+            <TextareaField
+              label="Default Notes"
+              name="default_notes"
+              defaultValue={editingCompany?.default_notes ?? ""}
             />
           </div>
         </div>
