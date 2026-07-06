@@ -108,6 +108,10 @@ def _text(value: Any, fallback: str = "-") -> str:
     return text if text else fallback
 
 
+def _optional_text(value: Any) -> str:
+    return _text(value, "")
+
+
 def _upper_text(value: Any, fallback: str = "-") -> str:
     return _text(value, fallback).upper()
 
@@ -1469,8 +1473,16 @@ def generate_quotation_pdf(
     story.append(totals)
     story.append(Spacer(1, 10))
 
-    terms_text = _text(quotation.get("terms"), "") or _text(company.get("default_terms"), "")
-    notes_text = _text(quotation.get("notes"), "") or _text(company.get("default_notes"), "")
+    terms_text = (
+        _optional_text(quotation.get("terms"))
+        or _optional_text(company.get("default_terms"))
+        or "NO TERMS SPECIFIED."
+    )
+    notes_text = (
+        _optional_text(quotation.get("notes"))
+        or _optional_text(company.get("default_notes"))
+        or "NO NOTES SPECIFIED."
+    )
     terms_notes = Table(
         [
             [

@@ -110,7 +110,30 @@ async def _quotation_pdf_context(
     company_result = await session.execute(
         text(
             """
-            select *
+            select
+              id,
+              name,
+              legal_name,
+              email,
+              phone,
+              website,
+              address,
+              gst_number,
+              logo_url,
+              digital_seal_url,
+              bank_account_holder,
+              bank_name,
+              bank_account_number,
+              bank_ifsc,
+              bank_branch,
+              upi_id,
+              upi_qr_url,
+              default_terms,
+              default_notes,
+              default_unit_system,
+              currency_code,
+              created_at,
+              updated_at
             from companies
             where id = :company_id
             """
