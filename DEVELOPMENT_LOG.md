@@ -13,7 +13,7 @@
 
 ### Company Financial Details and PDF Payment Section
 
-- Added company payment profile fields for bank account holder, bank name, account number, IFSC, branch, UPI ID, UPI QR URL, and payment terms.
+- Added company payment profile fields for bank account holder, bank name, account number, IFSC, branch, UPI ID, and UPI QR URL.
 - Extended backend company create, update, and read schemas/endpoints with explicit canonical projections for the new payment fields.
 - Added Supabase migration `0005_company_payment_details.sql` to add the payment fields without changing existing relationships.
 - Added Settings Payment Details UI with editable bank/UPI fields, UPI QR upload to the existing `company-assets` bucket, preview support, and immediate company state refresh after save.
