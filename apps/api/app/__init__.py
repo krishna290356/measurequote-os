@@ -1,2 +1,1 @@
-"""MeasureQuote OS FastAPI application package."""
-
+"""QUOTEXA FastAPI application package."""

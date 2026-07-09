@@ -307,7 +307,7 @@ export default function SettingsPage() {
                 />
               ) : (
                 <div className="flex h-16 w-16 items-center justify-center rounded-xl border bg-slate-100 text-sm font-semibold text-slate-500">
-                  {selectedCompany?.name.slice(0, 2).toUpperCase() ?? "MQ"}
+                  {selectedCompany?.name.slice(0, 2).toUpperCase() ?? "QX"}
                 </div>
               )}
               <div>

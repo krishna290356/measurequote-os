@@ -1,8 +1,8 @@
-# MeasureQuote OS Web
+# QUOTEXA Web
 
-Next.js frontend for MeasureQuote OS.
+Next.js frontend for QUOTEXA.
 
-Frontend Phase 1 foundation for the MeasureQuote OS SaaS workspace.
+Frontend Phase 1 foundation for the QUOTEXA SaaS workspace.
 
 ## Stack
 

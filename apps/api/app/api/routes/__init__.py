@@ -1,2 +1,1 @@
-"""Route modules for MeasureQuote OS API."""
-
+"""Route modules for QUOTEXA API."""

@@ -1,4 +1,4 @@
-# MeasureQuote OS - Database Schema Draft
+# QUOTEXA - Database Schema Draft
 
 ## Overview
 

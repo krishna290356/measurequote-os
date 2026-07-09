@@ -1,7 +1,7 @@
 [project]
 name = "measurequote-os-api"
 version = "0.1.0"
-description = "FastAPI backend for MeasureQuote OS"
+description = "FastAPI backend for QUOTEXA"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi>=0.115.0",

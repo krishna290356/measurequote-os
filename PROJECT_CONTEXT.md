@@ -1,8 +1,8 @@
-# MeasureQuote OS - Project Context
+# QUOTEXA - Project Context
 
 ## Product Goal
 
-MeasureQuote OS is a full-stack SaaS product for interior businesses that turns room-wise site measurements into BOQs, quotations, and backend-generated PDFs.
+QUOTEXA is a full-stack SaaS product for interior businesses that turns room-wise site measurements into BOQs, quotations, and backend-generated PDFs.
 
 Core workflow:
 
@@ -63,4 +63,3 @@ Core workflow:
 - Let the FastAPI backend own BOQ, quotation, variation, and PDF generation logic.
 - Keep frontend UI implementation deferred until the data model and API contract are stable.
 - Keep Phase 1 focused on estimation and quotation workflows only.
-

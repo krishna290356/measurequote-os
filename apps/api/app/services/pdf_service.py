@@ -592,7 +592,7 @@ def _circle_badge(
 def _initials(value: str) -> str:
     parts = [part for part in re.split(r"\s+", value.strip()) if part]
     if not parts:
-        return "MQ"
+        return "QX"
     return "".join(part[0] for part in parts[:2]).upper()
 
 
@@ -1329,7 +1329,7 @@ def generate_quotation_pdf(
     company_website = _text(company.get("website"), "")
     company_gst = _text(company.get("gst_number"), "")
     footer_address = company_address or company_name
-    footer_contact = " | ".join(part for part in [company_phone, company_email] if part) or "MEASUREQUOTE OS"
+    footer_contact = " | ".join(part for part in [company_phone, company_email] if part) or "QUOTEXA"
     logo, logo_temp_path = _logo_image(
         company["logo_url"] if "logo_url" in company else None,
         max_width=64 * mm,

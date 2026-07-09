@@ -7,7 +7,7 @@ import { CompanyProvider } from "@/components/company-provider";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "MeasureQuote OS",
+  title: "QUOTEXA",
   description: "Interior measurement to BOQ to quotation SaaS.",
 };
 

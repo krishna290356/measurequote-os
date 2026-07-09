@@ -5,7 +5,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    app_name: str = "MeasureQuote OS API"
+    app_name: str = "QUOTEXA API"
     api_v1_prefix: str = "/api/v1"
     database_url: str | None = None
 

@@ -1,4 +1,14 @@
-# MeasureQuote OS - Development Log
+# QUOTEXA - Development Log
+
+## 2026-07-09
+
+### App Branding Rename to QUOTEXA
+
+- Renamed user-facing app branding to QUOTEXA across the frontend shell, mobile header, auth pages, onboarding copy, browser metadata, documentation titles, and PDF fallback text.
+- Updated visible brand initials from MQ to QX in app/auth header marks while preserving quotation numbers, package names, local storage keys, environment variable names, repository paths, API routes, database schema, and business logic.
+- Updated API display metadata and README/documentation labels where they present the product name, without changing package identifiers or endpoint contracts.
+- Preserved the existing subtitle: Interior estimation suite.
+- Validation: ran frontend TypeScript check, backend Python compile check for touched API modules, and `next build` successfully.
 
 ## 2026-07-03
 
@@ -193,7 +203,7 @@
 
 ### Mobile Responsive SaaS Layout Refactor
 
-- Added a mobile-only application header with MQ logo, MeasureQuote OS title, Interior estimation suite subtitle, and hamburger navigation.
+- Added a mobile-only application header with QX logo, QUOTEXA title, Interior estimation suite subtitle, and hamburger navigation.
 - Added mobile-only stacked controls for full-width search, full-width company selector, New project action, signed-in user pill, and logout button.
 - Added fixed mobile bottom navigation for Dashboard, Clients, Projects, Site Gallery, and Settings with active rounded state.
 - Added mobile bottom padding to the main content area so the fixed bottom navigation does not cover page content.
@@ -304,7 +314,7 @@
 
 ### Phase 1 Design System and UI Consistency Refactor
 
-- Added standard MeasureQuote OS design tokens in `apps/web/app/globals.css` for navy/white surfaces, premium cards, table shells, focus rings, and consistent page/section spacing.
+- Added standard QUOTEXA design tokens in `apps/web/app/globals.css` for navy/white surfaces, premium cards, table shells, focus rings, and consistent page/section spacing.
 - Upgraded shared UI primitives for buttons, cards, badges, inputs, tables, data tables, form fields, form modals, page headers, empty states, error states, and loading states.
 - Added reusable `LoadingSkeleton` and `SectionHeader` components for consistent module-level loading and section hierarchy.
 - Standardized sticky table headers, responsive table overflow, row hover states, card radii, shadows, typography, and dialog spacing across existing pages that use shared primitives.

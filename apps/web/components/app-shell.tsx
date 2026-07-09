@@ -141,10 +141,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       <aside className="fixed inset-y-0 left-0 hidden w-[272px] border-r border-slate-200 bg-white/95 px-3.5 py-5 shadow-sm backdrop-blur lg:block">
         <div className="mb-7 flex items-center gap-3 px-1.5">
           <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-950 text-sm font-bold text-white shadow-lg shadow-slate-950/15">
-            MQ
+            QX
           </div>
           <div>
-            <p className="text-sm font-semibold tracking-[-0.01em] text-slate-950">MeasureQuote OS</p>
+            <p className="text-sm font-semibold tracking-[-0.01em] text-slate-950">QUOTEXA</p>
             <p className="text-xs text-slate-500">Interior estimation suite</p>
           </div>
         </div>
@@ -190,10 +190,10 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-slate-950 text-sm font-bold text-white shadow-lg shadow-slate-950/15">
-                      MQ
+                      QX
                     </div>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold tracking-[-0.01em] text-slate-950">MeasureQuote OS</p>
+                      <p className="truncate text-sm font-semibold tracking-[-0.01em] text-slate-950">QUOTEXA</p>
                       <p className="truncate text-xs text-slate-500">Interior estimation suite</p>
                     </div>
                   </div>
@@ -275,7 +275,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <div className="flex flex-1 items-center gap-3">
                   <div className="lg:hidden">
                     <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-950 text-xs font-bold text-white">
-                      MQ
+                      QX
                     </div>
                   </div>
                   <GlobalSearch companyId={selectedCompanyId} className="hidden max-w-md flex-1 md:block" />

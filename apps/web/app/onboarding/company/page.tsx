@@ -85,10 +85,10 @@ export default function CompanyOnboardingPage() {
       <div className="mx-auto grid max-w-5xl gap-8 lg:grid-cols-[0.85fr_1.15fr]">
         <section className="rounded-3xl bg-slate-900 p-8 text-white shadow-sm">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-sm font-bold text-slate-950">
-            MQ
+            QX
           </div>
           <h1 className="mt-8 text-3xl font-semibold tracking-tight">
-            Set up your MeasureQuote workspace
+            Set up your QUOTEXA workspace
           </h1>
           <p className="mt-4 text-sm leading-6 text-slate-300">
             Your company profile scopes clients, projects, measurements, BOQs, quotations, and PDF branding.

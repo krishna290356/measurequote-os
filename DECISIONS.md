@@ -1,4 +1,4 @@
-# MeasureQuote OS - Decisions
+# QUOTEXA - Decisions
 
 ## Accepted Decisions
 

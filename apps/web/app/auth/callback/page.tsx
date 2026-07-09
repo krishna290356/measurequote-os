@@ -41,7 +41,7 @@ export default function AuthCallbackPage() {
       <Card className="w-full max-w-md border-slate-200 shadow-sm">
         <CardHeader className="space-y-3">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-900 text-sm font-bold text-white">
-            MQ
+            QX
           </div>
           <div>
             <CardTitle className="text-2xl">Account verification</CardTitle>

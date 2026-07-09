@@ -1,6 +1,6 @@
-# MeasureQuote OS API
+# QUOTEXA API
 
-FastAPI backend for MeasureQuote OS.
+FastAPI backend for QUOTEXA.
 
 ## Responsibilities
 

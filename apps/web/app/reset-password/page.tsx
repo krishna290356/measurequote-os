@@ -65,11 +65,11 @@ export default function ResetPasswordPage() {
       <Card className="w-full max-w-md border-slate-200 shadow-sm">
         <CardHeader className="space-y-3">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-900 text-sm font-bold text-white">
-            MQ
+            QX
           </div>
           <div>
             <CardTitle className="text-2xl">Create new password</CardTitle>
-            <CardDescription>Choose a new password for your MeasureQuote OS account.</CardDescription>
+            <CardDescription>Choose a new password for your QUOTEXA account.</CardDescription>
           </div>
         </CardHeader>
         <CardContent>

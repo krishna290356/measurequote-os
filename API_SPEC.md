@@ -1,4 +1,4 @@
-# MeasureQuote OS - API Spec Draft
+# QUOTEXA - API Spec Draft
 
 ## Overview
 

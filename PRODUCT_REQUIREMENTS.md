@@ -1,4 +1,4 @@
-# MeasureQuote OS - Product Requirements
+# QUOTEXA - Product Requirements
 
 ## MVP Objective
 

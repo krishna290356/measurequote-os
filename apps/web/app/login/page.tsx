@@ -70,7 +70,7 @@ function LoginContent() {
       <Card className="w-full max-w-md border-slate-200 shadow-sm">
         <CardHeader className="space-y-3">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-900 text-sm font-bold text-white">
-            MQ
+            QX
           </div>
           <div>
             <CardTitle className="text-2xl">Welcome back</CardTitle>
@@ -130,7 +130,7 @@ function LoginContent() {
             </Button>
           </form>
           <p className="mt-6 text-center text-sm text-slate-500">
-            New to MeasureQuote OS?{" "}
+            New to QUOTEXA?{" "}
             <Link className="font-medium text-slate-950 underline-offset-4 hover:underline" href="/signup">
               Create an account
             </Link>
