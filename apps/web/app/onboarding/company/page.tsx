@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { useAuth } from "@/components/auth-provider";
+import { BrandLogo } from "@/components/brand-logo";
 import { useCompany } from "@/components/company-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -84,9 +85,7 @@ export default function CompanyOnboardingPage() {
     <main className="min-h-screen px-4 py-10">
       <div className="mx-auto grid max-w-5xl gap-8 lg:grid-cols-[0.85fr_1.15fr]">
         <section className="rounded-3xl bg-slate-900 p-8 text-white shadow-sm">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-sm font-bold text-slate-950">
-            QX
-          </div>
+          <BrandLogo className="h-14 w-14" priority />
           <h1 className="mt-8 text-3xl font-semibold tracking-tight">
             Set up your QUOTEXA workspace
           </h1>

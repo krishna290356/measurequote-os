@@ -1,5 +1,15 @@
 # QUOTEXA - Development Log
 
+## 2026-07-11
+
+### Quotexa Logo Replacement
+
+- Replaced the text-based app mark with the new `apps/web/public/branding/quotexa-logo.png` image through a reusable frontend `BrandLogo` component.
+- Updated the desktop sidebar, mobile dashboard header, tablet header mark, login, signup, forgot password, email verification, reset password, auth callback, and company onboarding branding areas.
+- Kept the logo aspect ratio intact with fixed square display sizes: 44px in sidebar/mobile shell, 40px in the tablet header, 56px on onboarding, and 96px on auth pages.
+- Preserved business logic, routes, authentication flow, database, API contracts, and existing page behavior.
+- Validation: ran frontend `tsc --noEmit` and `next build` successfully.
+
 ## 2026-07-09
 
 ### App Branding Rename to QUOTEXA

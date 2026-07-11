@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
+import { BrandLogo } from "@/components/brand-logo";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/components/auth-provider";
 import { useCompany } from "@/components/company-provider";
@@ -140,9 +141,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(37,99,235,0.07),_transparent_30%),#f8fafc]">
       <aside className="fixed inset-y-0 left-0 hidden w-[272px] border-r border-slate-200 bg-white/95 px-3.5 py-5 shadow-sm backdrop-blur lg:block">
         <div className="mb-7 flex items-center gap-3 px-1.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-950 text-sm font-bold text-white shadow-lg shadow-slate-950/15">
-            QX
-          </div>
+          <BrandLogo className="h-11 w-11" priority />
           <div>
             <p className="text-sm font-semibold tracking-[-0.01em] text-slate-950">QUOTEXA</p>
             <p className="text-xs text-slate-500">Interior estimation suite</p>
@@ -189,9 +188,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <div className="space-y-4 px-4 py-4">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-slate-950 text-sm font-bold text-white shadow-lg shadow-slate-950/15">
-                      QX
-                    </div>
+                    <BrandLogo className="h-11 w-11" priority />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold tracking-[-0.01em] text-slate-950">QUOTEXA</p>
                       <p className="truncate text-xs text-slate-500">Interior estimation suite</p>
@@ -274,9 +271,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <div className="flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
                 <div className="flex flex-1 items-center gap-3">
                   <div className="lg:hidden">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-950 text-xs font-bold text-white">
-                      QX
-                    </div>
+                    <BrandLogo className="h-10 w-10" priority />
                   </div>
                   <GlobalSearch companyId={selectedCompanyId} className="hidden max-w-md flex-1 md:block" />
                 </div>
